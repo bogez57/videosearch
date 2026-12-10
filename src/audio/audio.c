@@ -29,6 +29,7 @@ struct _AUD_State {
    //- bgz: under the mutex
    AUD_Voice voices[AUD_MAX_VOICES];
    B32       muted;
+   F32       volume;        // what every voice is multiplied by: 1, as it is
    F32*      voice_samples; // one voice's, before it is added in
 };
 
@@ -56,7 +57,7 @@ _AUD_Mix(void* user, F32* samples, U64 frame_count, F64 delay_s) {
          voice->function(voice->user, state->voice_samples, frames, delay);
          if (!state->muted) {
             for (U64 s = 0; s < frames * AUD_CHANNELS; s += 1) {
-               out[s] += state->voice_samples[s];
+               out[s] += state->voice_samples[s] * state->volume;
             }
          }
       }
@@ -79,6 +80,7 @@ AUD_Init(void) {
    _aud_state = PushArray(arena, _AUD_State, 1);
    _aud_state->arena = arena;
    _aud_state->mutex = MutexAlloc();
+   _aud_state->volume = 1.0f;
    _aud_state->voice_samples = PushArray(arena, F32, _AUD_MIX_FRAMES * AUD_CHANNELS);
    _aud_state->device = AUD_DeviceOpen(arena, _AUD_Mix, _aud_state);
 }
@@ -138,6 +140,26 @@ AUD_SetMuted(B32 muted) {
    if (_aud_state != 0) {
       MutexTake(_aud_state->mutex);
       _aud_state->muted = muted;
+      MutexDrop(_aud_state->mutex);
+   }
+}
+
+internal F32
+AUD_Volume(void) {
+   F32 result = 1.0f;
+   if (_aud_state != 0) {
+      MutexTake(_aud_state->mutex);
+      result = _aud_state->volume;
+      MutexDrop(_aud_state->mutex);
+   }
+   return result;
+}
+
+internal void
+AUD_SetVolume(F32 volume) {
+   if (_aud_state != 0) {
+      MutexTake(_aud_state->mutex);
+      _aud_state->volume = Clamp(0.0f, volume, 1.0f);
       MutexDrop(_aud_state->mutex);
    }
 }

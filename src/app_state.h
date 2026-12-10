@@ -100,6 +100,8 @@ struct App_State {
    F64        play_fps;  // the video's frames a second, for stepping a frame and the time shown. 25 if the file does not say
    F64        play_last_s; // where it was as of the last frame, for seeing it play past the clip's end
    B32        play_loop;   // the clip plays over and over: at its end it starts again. For every clip, until turned off
+   F64        play_shuttle; // J K L: 0 stopped, 1 playing, 2, 4, 8 that many times as fast; -1 to -8 backwards
+   U64        play_back_us; // backwards, when it last went back
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. Always a string that lasts (a literal).

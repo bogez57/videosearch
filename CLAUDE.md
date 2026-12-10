@@ -40,9 +40,10 @@ videos and the models are.
 
 ## Rules of the code
 
-- `src/bgz/` is a copy of the slideshow's `src/bgz`, and `src/ui`,
-  `src/text`, `src/video` and `src/audio` of its layers of those names.
-  Change them there first, then copy across, so the projects don't drift.
+- `src/bgz/`, `src/ui`, `src/text`, `src/video` and `src/audio` began as
+  copies of the slideshow's, and are this program's own now: change them
+  here. The slideshow is a separate program and is not touched from this
+  one.
 - `src/bgz/rad/` is an unedited copy of raddebugger - never edit it.
 - The app calls bgz's PascalCase functions (`Core_WM_...`, `Core_D_...`,
   `FileOpen`, `PushStr8F`, ...), never raddebugger's snake_case ones, and
@@ -134,12 +135,13 @@ videos and the models are.
   `VID_DecoderMediaInfo`). Not done: dragging a row into Resolve, and
   Resolve's scripting for a live link.
 - The player's keys, as an editor's (`frame.c`): a frame at a time
-  (comma, period, or J and L with K held), J K L, Shift with the arrows
-  for a second, Home and End to the clip's ends, Ctrl+/ loops the clip, M
-  mutes, and the status line has where it is to the frame. Backspace, and
-  typing after a click on the search bar, edit the search while a clip
-  plays. Not done: a volume level and J and L as shuttles (playing
-  backwards or faster), which need the slideshow's video and audio layers.
+  (comma, period, or J and L with K held), J K L shuttling up to 8 times
+  as fast either way, Shift with the arrows for a second, Home and End to
+  the clip's ends, Ctrl+/ loops the clip, Up and Down the volume, M mutes,
+  and the status line has where it is to the frame. Faster play and the
+  volume are `VID_SetSpeed` and `AUD_SetVolume`, added to the video and
+  audio layers here. Backspace, and typing after a click on
+  the search bar, edit the search while a clip plays.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

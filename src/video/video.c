@@ -93,6 +93,7 @@ struct VID_Video {
    U64 updated_us;  // when VID_Update last ran. 0: not yet
    B32 need_frame;  // show the next frame decoded, whatever its time: the first, and after a seek
    B32 ended;       // stopped at its end: playing starts it over
+   F64 speed;       // 1: by its sound. Else by the computer's clock, that much faster, and not heard (VID_SetSpeed)
 
    B32        has_sound;
    AUD_Voice* voice;        // how the ring gets to the speakers. 0: no sound
@@ -298,6 +299,7 @@ VID_Open(String8 path) {
       video->path = PushStr8Copy(arena, path);
       video->decoder = decoder;
       video->info = info;
+      video->speed = 1.0;
 
       U64 frame_size = (U64)info.size.x * (U64)info.size.y * 4;
       for (U64 i = 0; i < _VID_QUEUE_CAP; i += 1) {
@@ -398,6 +400,22 @@ VID_SetMuted(VID_Video* video, B32 muted) {
    MutexDrop(video->mutex);
 }
 
+internal F64
+VID_Speed(VID_Video* video) {
+   return video->speed;
+}
+
+internal void
+VID_SetSpeed(VID_Video* video, F64 speed) {
+   video->speed = Clamp(0.0625, speed, 16.0);
+   // At once, as on a pause: the sound stops, and at 1 again the clock
+   // waits for it to be heard.
+   MutexTake(video->mutex);
+   video->sound_on = (video->sound_on && video->speed == 1.0);
+   video->heard_us = 0;
+   MutexDrop(video->mutex);
+}
+
 internal void
 VID_Seek(VID_Video* video, F64 time_s) {
    if (video->info.duration_s > 0) {
@@ -457,7 +475,7 @@ VID_Update(VID_Video* video) {
 
    // By the sound while there is sound to go by: playing, and not run out.
    B32 sound_is_left = (video->has_sound && !(video->sound_at_end && video->ring_count == 0));
-   B32 by_sound = (video->playing && sound_is_left);
+   B32 by_sound = (video->playing && sound_is_left && video->speed == 1.0);
 
    // What is heard now: the note's moment, and on from when it was - or
    // back, if that sound is still on its way to the speakers. No note yet:
@@ -475,7 +493,18 @@ VID_Update(VID_Video* video) {
          video->position_s = Max(video->position_s, heard_s);
       }
    } else if (video->playing && !is_waiting) {
-      video->position_s += dt_s;
+      video->position_s += dt_s * video->speed;
+   }
+
+   // Not heard at another speed: the sound the clock has passed is let go,
+   // so that the decoder goes on with it, and at 1 again it is from here.
+   B32 let_go = 0;
+   if (video->playing && video->speed != 1.0 && video->ring_count != 0 && video->ring_time_s < video->position_s) {
+      U64 drop = Min(video->ring_count, (U64)((video->position_s - video->ring_time_s) * (F64)AUD_SAMPLE_RATE) + 1);
+      video->ring_first = (video->ring_first + drop) % video->ring_cap;
+      video->ring_count -= drop;
+      video->ring_time_s += (F64)drop / (F64)AUD_SAMPLE_RATE;
+      let_go = 1;
    }
 
    // The latest frame whose time has come. Ones before it were due and are
@@ -513,7 +542,7 @@ VID_Update(VID_Video* video) {
 
    // Sound plays while the video does, once the picture it goes with is
    // there to be shown: not ahead of the first frame after a seek.
-   video->sound_on = (video->playing && (!video->need_frame || video->queue_count != 0));
+   video->sound_on = (video->playing && video->speed == 1.0 && (!video->need_frame || video->queue_count != 0));
    if (!video->sound_on) {
       video->heard_us = 0;
    }
@@ -521,7 +550,7 @@ VID_Update(VID_Video* video) {
    if (video->queue_count == 0 && video->at_end) {
       // No frame waiting and none to come.
       video->need_frame = 0;
-      video->sound_on = video->playing;
+      video->sound_on = (video->playing && video->speed == 1.0);
       // The end, once the sound is through as well: some files' sound
       // goes on a little after the last frame.
       if (video->playing && !sound_is_left) {
@@ -534,7 +563,7 @@ VID_Update(VID_Video* video) {
    }
 
    MutexDrop(video->mutex);
-   if (due != 0) {
+   if (due != 0 || let_go) {
       CondVarBroadcast(video->wake_decode);
    }
 }

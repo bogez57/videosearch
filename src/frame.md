@@ -28,11 +28,14 @@ results and what they were found for (`results_arena`, `results_query`,
   (`src/video`) in the list's place, from the clip's start; `_FR_UpdatePlaying` stops it
   at the clip's end, once (`play_to_end`), or starts it again while
   `play_loop` is on; `_FR_StopPlaying`. While a clip is open the keys are
-  the player's: Space (or a click), L and K pause and play; comma and
-  period, or J and L with K held, step a frame (`play_fps`, from
-  `VID_DecoderMediaInfo`); J, Left and Right go 5 seconds, with Shift 1;
-  Home and End go to the clip's ends; Ctrl+/ loops; M mutes everything
-  (`AUD_SetMuted`); Esc goes back to the hits. The status line has where
+  the player's: Space (or a click) pauses and plays; J K L shuttle
+  (`_FR_Shuttle`, `play_shuttle`): L plays and again twice as fast up to 8
+  (`VID_SetSpeed`, not heard above 1), J the same backwards (paused, a
+  seek back every tenth of a second), K stops; comma and period, or J and
+  L with K held, step a frame (`play_fps`, from `VID_DecoderMediaInfo`);
+  Left and Right go 5 seconds, with Shift 1; Home and End go to the clip's
+  ends; Ctrl+/ loops; Up and Down are the volume (`AUD_SetVolume`) and M
+  mutes, everything; Esc goes back to the hits. The status line has where
   it is to the frame (`_FR_Timecode`). Backspace edits the search all the
   same, and a click on the search bar gives it the typing until Esc: a
   changed search stops the clip and shows the hits. Under the picture
@@ -70,6 +73,5 @@ results and what they were found for (`results_arena`, `results_query`,
   it either way.
 - The search bar has no cursor to move, no selection and no paste: typing
   adds at the end, Backspace takes off the last character.
-- The player has no volume but mute, plays only forwards and only at its
-  own speed: J and L as shuttles need those in the slideshow's video and
-  audio layers first.
+- Backwards is a jump back every tenth of a second, not smooth, and no
+  sound is heard at any speed but 1.

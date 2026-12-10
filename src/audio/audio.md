@@ -19,7 +19,7 @@ audio_wasapi.c             the device there is, done with Windows' audio
 
 - **`audio.h`** is all the rest of the program sees: `AUD_Init`,
   `AUD_Shutdown`, `AUD_VoiceAdd`, `AUD_VoiceRemove`, `AUD_IsMuted`,
-  `AUD_SetMuted`. Sound is always two channels of `F32` at `AUD_SAMPLE_RATE`.
+  `AUD_SetMuted`, `AUD_Volume`, `AUD_SetVolume`. Sound is always two channels of `F32` at `AUD_SAMPLE_RATE`.
 - **`audio.c`** is the mixer. A voice is a function; when the device wants
   sound the mixer calls every voice and adds up what they write.
 - **`audio_device.h`** is the seam: `AUD_DeviceOpen` takes a function to call

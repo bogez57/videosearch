@@ -57,6 +57,13 @@ internal B32  VID_HasEnded(VID_Video* video);
 // No sound from this one. It keeps its time by its sound all the same.
 internal void VID_SetMuted(VID_Video* video, B32 muted);
 
+// How fast it plays: 1 as it is, 2 twice as fast, 0.5 half, from 1/16 to
+// 16. Only forwards. At any but 1 it goes by the computer's clock and its
+// sound is not heard; a decoder that can't keep up makes it slower, not
+// jumpy. 1 at the start.
+internal F64  VID_Speed(VID_Video* video);
+internal void VID_SetSpeed(VID_Video* video, F64 speed);
+
 // Once a frame: moves the clock on and puts the frame that is due in the
 // texture. A video that reaches its end stops there, on its last frame.
 internal void VID_Update(VID_Video* video);

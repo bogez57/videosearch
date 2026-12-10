@@ -260,11 +260,24 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       VID_DecoderMediaInfo(path, &info);
       app_state->play_fps = (info.rate_num > 0 && info.rate_den > 0) ? (F64)info.rate_num / (F64)info.rate_den : 25.0;
       app_state->play_last_s = hit->start_s;
+      app_state->play_shuttle = 1;
       if (hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
       }
       VID_SetPlaying(app_state->play_video, 1);
    }
+}
+
+// J K L: 0 stops, 1 plays, more plays that many times as fast, less than 0
+// goes backwards that many times as fast (_FR_UpdatePlaying), paused: the
+// player only plays forwards.
+internal void
+_FR_Shuttle(App_State* app_state, F64 shuttle) {
+   VID_Video* video = app_state->play_video;
+   app_state->play_shuttle = shuttle;
+   app_state->play_back_us = NowTimeUS();
+   VID_SetSpeed(video, (shuttle > 1) ? shuttle : 1.0);
+   VID_SetPlaying(video, shuttle > 0);
 }
 
 // Once a frame: the frame that is due into the player's texture, and the
@@ -283,8 +296,21 @@ _FR_UpdatePlaying(App_State* app_state) {
       if (app_state->play_loop && played_past) {
          VID_Seek(video, clip->start_s);
       } else if (app_state->play_to_end && VID_IsPlaying(video) && at_s >= clip->end_s) {
-         VID_SetPlaying(video, 0);
+         _FR_Shuttle(app_state, 0);
          app_state->play_to_end = 0;
+      }
+      // Backwards: a jump back every tenth of a second, each one the time
+      // since the last times the shuttle. A seek decodes from the key frame
+      // before it, so not more often.
+      U64 now_us = NowTimeUS();
+      if (app_state->play_shuttle < 0 && now_us - app_state->play_back_us >= 100000) {
+         F64 since_s = Min((F64)(now_us - app_state->play_back_us) / 1000000.0, 0.25);
+         app_state->play_back_us = now_us;
+         VID_Seek(video, Max(at_s + since_s * app_state->play_shuttle, 0.0));
+         app_state->play_to_end = 0;
+         if (at_s <= 0) {
+            app_state->play_shuttle = 0;
+         }
       }
       app_state->play_last_s = VID_Position(video);
    }
@@ -358,16 +384,16 @@ _FR_Input(App_State* app_state) {
    if (player_keys) {
       VID_Video* video = app_state->play_video;
       SRCH_Hit* clip = &app_state->play_hit;
+      B32 is_stopped = (app_state->play_shuttle == 0 || (app_state->play_shuttle > 0 && !VID_IsPlaying(video)));
       if (Core_WM_KeyPress(events, window, 0, WM_Key_Space)) {
-         VID_SetPlaying(video, !VID_IsPlaying(video));
+         _FR_Shuttle(app_state, is_stopped ? 1 : 0);
       }
-      // J, K and L as in an editor, as far as a player that only plays
-      // forwards at its own speed goes: L plays, K pauses, J goes back 5
-      // seconds. J or L with K held, or comma and period, step a frame,
-      // paused.
+      // J, K and L as in an editor: L plays, and again twice as fast, up to
+      // 8 times; J the same backwards; K stops. J or L with K held, or comma
+      // and period, step a frame.
       B32 k_held = Core_WM_KeyIsDown(WM_Key_K);
       if (Core_WM_KeyPress(events, window, 0, WM_Key_K)) {
-         VID_SetPlaying(video, 0);
+         _FR_Shuttle(app_state, 0);
       }
       S64 frames = 0;
       while (Core_WM_KeyPress(events, window, 0, WM_Key_Comma)) frames -= 1;
@@ -378,14 +404,16 @@ _FR_Input(App_State* app_state) {
          if (k_held) {
             frames -= 1;
          } else {
-            seek_s -= 5.0;
+            F64 shuttle = app_state->play_shuttle;
+            _FR_Shuttle(app_state, (shuttle < 0) ? Max(shuttle * 2, -8.0) : -1.0);
          }
       }
       while (Core_WM_KeyPress(events, window, 0, WM_Key_L)) {
          if (k_held) {
             frames += 1;
          } else {
-            VID_SetPlaying(video, 1);
+            F64 shuttle = app_state->play_shuttle;
+            _FR_Shuttle(app_state, (shuttle > 0 && !is_stopped) ? Min(shuttle * 2, 8.0) : 1.0);
          }
       }
       while (Core_WM_KeyPress(events, window, 0, WM_Key_Left)) seek_s -= 5.0;
@@ -393,7 +421,7 @@ _FR_Input(App_State* app_state) {
       while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Left)) seek_s -= 1.0;
       while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Right)) seek_s += 1.0;
       if (frames != 0) {
-         VID_SetPlaying(video, 0);
+         _FR_Shuttle(app_state, 0);
          seek_s += (F64)frames / app_state->play_fps;
       }
       if (seek_s != 0) {
@@ -407,7 +435,7 @@ _FR_Input(App_State* app_state) {
          app_state->play_to_end = 0;
       }
       if (Core_WM_KeyPress(events, window, 0, WM_Key_End)) {
-         VID_SetPlaying(video, 0);
+         _FR_Shuttle(app_state, 0);
          VID_Seek(video, has_clip ? clip->end_s : VID_Duration(video));
          app_state->play_to_end = 0;
       }
@@ -418,6 +446,14 @@ _FR_Input(App_State* app_state) {
       }
       if (Core_WM_KeyPress(events, window, 0, WM_Key_M)) {
          AUD_SetMuted(!AUD_IsMuted());
+      }
+      // Up and Down: the volume, a tenth at a time. Changed, it is heard.
+      F32 volume = AUD_Volume();
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_Up)) volume += 0.1f;
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_Down)) volume -= 0.1f;
+      if (volume != AUD_Volume()) {
+         AUD_SetVolume((F32)(S32)(volume * 10.0f + 0.5f) / 10.0f);
+         AUD_SetMuted(0);
       }
       // I and O: the clip starts, or ends, where the video is now. P puts
       // it among the picks; one that is there already is changed with it.
@@ -931,10 +967,17 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                              _FR_Timecode(scratch.arena, clip->start_s, fps),
                                              _FR_Timecode(scratch.arena, clip->end_s, fps), clip->end_s - clip->start_s)
                                  : Str8Lit("");
-         status = PushStr8F(scratch.arena, "%S   %S / %S%S   %s%s%s", app_state->play_name,
+         F64     shuttle = app_state->play_shuttle;
+         String8 going = (shuttle < 0)                            ? PushStr8F(scratch.arena, "Backwards %.0fx  ", -shuttle)
+                         : (!VID_IsPlaying(video))                ? Str8Lit("Paused  ")
+                         : (shuttle > 1)                          ? PushStr8F(scratch.arena, "%.0fx  ", shuttle)
+                                                                  : Str8Lit("");
+         String8 heard = AUD_IsMuted() ? Str8Lit("Muted")
+                         : (AUD_Volume() < 1.0f) ? PushStr8F(scratch.arena, "Volume %.0f%%", AUD_Volume() * 100.0f)
+                                                 : Str8Lit("");
+         status = PushStr8F(scratch.arena, "%S   %S / %S%S   %S%s%S", app_state->play_name,
                             _FR_Timecode(scratch.arena, VID_Position(video), fps), _FR_Clock(scratch.arena, VID_Duration(video)),
-                            clip_is, VID_IsPlaying(video) ? "" : "Paused  ", app_state->play_loop ? "Loop  " : "",
-                            AUD_IsMuted() ? "Muted" : "");
+                            clip_is, going, app_state->play_loop ? "Loop  " : "", heard);
       } else if (library->folders.node_count == 0) {
          status = Str8Lit("No videos yet.");
       } else {
@@ -1010,7 +1053,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
          }
          if (UI_Clicked(UI_SignalFromBox(player))) {
             app_state->search_focused = 0;
-            VID_SetPlaying(video, !VID_IsPlaying(video));
+            _FR_Shuttle(app_state, (VID_IsPlaying(video) || app_state->play_shuttle < 0) ? 0 : 1);
          }
 
          //- bgz: under it, the whole video as a line: the clip played on
@@ -1446,8 +1489,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                    (app_state->play_video != 0 && app_state->search_focused)
                        ? Str8Lit("Type to search again. Esc gives the keys back to the player.")
                    : (app_state->play_video != 0)
-                       ? Str8Lit("Space, K and L pause and play. , and . step a frame. Left and Right 5 s, with Shift 1 s. Home, End: "
-                                 "the clip's ends. I, O trim it. P picks. Ctrl+/ loops. M mutes. Esc goes back.")
+                       ? Str8Lit("Space plays. J K L shuttle. , and . step a frame. Left, Right 5 s, Shift 1 s. Home, End: the "
+                                 "clip's ends. I, O trim. P picks. Ctrl+/ loops. Up, Down volume, M mutes. Esc goes back.")
                        : folders_shown
                              ? Str8Lit("Add a folder to search its videos, or Remove one. Esc or the Folders button goes back.")
                              : picks_shown

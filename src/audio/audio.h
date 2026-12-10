@@ -50,4 +50,8 @@ internal void AUD_VoiceRemove(AUD_Voice* voice);
 internal B32  AUD_IsMuted(void);
 internal void AUD_SetMuted(B32 muted);
 
+// Everything, at once: 0 silent to 1 as it is. 1 at the start.
+internal F32  AUD_Volume(void);
+internal void AUD_SetVolume(F32 volume);
+
 #endif // AUDIO_H
