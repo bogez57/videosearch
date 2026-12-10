@@ -6,8 +6,7 @@ texture), `video_decoder.h`, the seam, and `video_ffmpeg.c`, the only file
 that includes FFmpeg's headers. The slideshow's `video.md` has the whole of
 it.
 
-Change these in the slideshow first, then copy them across. One change was
-made here first, with J's say-so, and is to be copied back: the decoder
+They are this program's own now, changed here. Since the copy the decoder
 gained `VID_DecoderOpenOnCard` (the video decoded by the graphics card,
 through FFmpeg's Direct3D 11 decoder, and by the processor if the card
 can't) and `VID_DecoderNextFrameFrom` (the first frame at or after a time;
