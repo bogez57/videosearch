@@ -256,6 +256,10 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_name = Str8SkipLastSlash(app_state->play_path);
       app_state->play_to_end = (hit->end_s > hit->start_s);
       app_state->play_pick = (U64)(pick_idx + 1);
+      VID_MediaInfo info = {0};
+      VID_DecoderMediaInfo(path, &info);
+      app_state->play_fps = (info.rate_num > 0 && info.rate_den > 0) ? (F64)info.rate_num / (F64)info.rate_den : 25.0;
+      app_state->play_last_s = hit->start_s;
       if (hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
       }
@@ -264,17 +268,36 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
 }
 
 // Once a frame: the frame that is due into the player's texture, and the
-// clip stopped at its end - once: played again, it goes on past it.
+// clip stopped at its end - once: played again, it goes on past it. Looping,
+// a clip played into its end starts again instead.
 internal void
 _FR_UpdatePlaying(App_State* app_state) {
    VID_Video* video = app_state->play_video;
    if (video != 0) {
       VID_Update(video);
-      if (app_state->play_to_end && VID_IsPlaying(video) && VID_Position(video) >= app_state->play_hit.end_s) {
+      SRCH_Hit* clip = &app_state->play_hit;
+      F64       at_s = VID_Position(video);
+      // Played into, not sought past: a frame's step is never as much as half a second.
+      B32 played_past = (VID_IsPlaying(video) && clip->end_s > clip->start_s && app_state->play_last_s < clip->end_s &&
+                         at_s >= clip->end_s && at_s - app_state->play_last_s < 0.5);
+      if (app_state->play_loop && played_past) {
+         VID_Seek(video, clip->start_s);
+      } else if (app_state->play_to_end && VID_IsPlaying(video) && at_s >= clip->end_s) {
          VID_SetPlaying(video, 0);
          app_state->play_to_end = 0;
       }
+      app_state->play_last_s = VID_Position(video);
    }
+}
+
+// 00:01:23:12 - hours, minutes, seconds, and the frame in that second.
+internal String8
+_FR_Timecode(Arena* arena, F64 seconds, F64 fps) {
+   seconds = Max(seconds, 0.0);
+   U64 s = (U64)seconds;
+   U64 f = (U64)((seconds - (F64)s) * fps + 0.01);
+   return PushStr8F(arena, "%02llu:%02llu:%02llu:%02llu", (unsigned long long)(s / 3600), (unsigned long long)(s / 60 % 60),
+                    (unsigned long long)(s % 60), (unsigned long long)f);
 }
 
 internal String8
@@ -287,6 +310,21 @@ internal void
 _FR_Input(App_State* app_state) {
    WM_EventList* events = &app_state->events;
    WM_Window     window = app_state->window;
+   B32           player_keys = (app_state->play_video != 0 && !app_state->search_focused);
+
+   // Backspace takes off a whole character: the bytes after its first are
+   // 10xxxxxx in UTF-8. While a clip plays too: it is no key of the
+   // player's. The search changed, the hits are shown again.
+   while (Core_WM_KeyPress(events, window, 0, WM_Key_Backspace) && app_state->query_size != 0) {
+      _FR_StopPlaying(app_state);
+      player_keys = 0;
+      app_state->search_focused = 1;
+      app_state->search_caret_us = NowTimeUS();
+      app_state->query_size -= 1;
+      while (app_state->query_size != 0 && (app_state->query[app_state->query_size] & 0xC0) == 0x80) {
+         app_state->query_size -= 1;
+      }
+   }
 
    for (WM_Event* event = events->first; event != 0; event = event->next) {
       if (event->kind == WM_EventKind_WindowClose) {
@@ -299,9 +337,10 @@ _FR_Input(App_State* app_state) {
          }
       }
       // A character typed, not a key that only moves or edits. Not while a
-      // clip plays: the keys are the player's then.
-      if (event->kind == WM_EventKind_Text && event->character >= 32 && event->character != 127 &&
-          app_state->play_video == 0) {
+      // clip plays and the search bar was not clicked: the keys are the
+      // player's then. Typed into, the search goes back to the hits.
+      if (event->kind == WM_EventKind_Text && event->character >= 32 && event->character != 127 && !player_keys) {
+         _FR_StopPlaying(app_state);
          Temp    scratch = ScratchBegin(0, 0);
          String8 text = Str8From32(scratch.arena, Str32(&event->character, 1));
          if (app_state->query_size + text.size <= APP_QUERY_CAP) {
@@ -316,22 +355,72 @@ _FR_Input(App_State* app_state) {
       }
    }
 
-   if (app_state->play_video != 0) {
+   if (player_keys) {
       VID_Video* video = app_state->play_video;
+      SRCH_Hit* clip = &app_state->play_hit;
       if (Core_WM_KeyPress(events, window, 0, WM_Key_Space)) {
          VID_SetPlaying(video, !VID_IsPlaying(video));
       }
+      // J, K and L as in an editor, as far as a player that only plays
+      // forwards at its own speed goes: L plays, K pauses, J goes back 5
+      // seconds. J or L with K held, or comma and period, step a frame,
+      // paused.
+      B32 k_held = Core_WM_KeyIsDown(WM_Key_K);
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_K)) {
+         VID_SetPlaying(video, 0);
+      }
+      S64 frames = 0;
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_Comma)) frames -= 1;
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_Period)) frames += 1;
       // Sought by hand, it plays on from there, past the clip's end.
       F64 seek_s = 0;
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_J)) {
+         if (k_held) {
+            frames -= 1;
+         } else {
+            seek_s -= 5.0;
+         }
+      }
+      while (Core_WM_KeyPress(events, window, 0, WM_Key_L)) {
+         if (k_held) {
+            frames += 1;
+         } else {
+            VID_SetPlaying(video, 1);
+         }
+      }
       while (Core_WM_KeyPress(events, window, 0, WM_Key_Left)) seek_s -= 5.0;
       while (Core_WM_KeyPress(events, window, 0, WM_Key_Right)) seek_s += 5.0;
+      while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Left)) seek_s -= 1.0;
+      while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Right)) seek_s += 1.0;
+      if (frames != 0) {
+         VID_SetPlaying(video, 0);
+         seek_s += (F64)frames / app_state->play_fps;
+      }
       if (seek_s != 0) {
          VID_Seek(video, Max(VID_Position(video) + seek_s, 0.0));
          app_state->play_to_end = 0;
       }
+      // Home and End: the clip's start and end, or the video's without one.
+      B32 has_clip = (clip->end_s > clip->start_s);
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_Home)) {
+         VID_Seek(video, has_clip ? clip->start_s : 0);
+         app_state->play_to_end = 0;
+      }
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_End)) {
+         VID_SetPlaying(video, 0);
+         VID_Seek(video, has_clip ? clip->end_s : VID_Duration(video));
+         app_state->play_to_end = 0;
+      }
+      // Ctrl+/ loops the clip, as in Resolve. M mutes, everything.
+      if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_Slash)) {
+         app_state->play_loop = !app_state->play_loop;
+         FR_Notice(app_state, app_state->play_loop ? Str8Lit("Loop on: the clip plays over and over.") : Str8Lit("Loop off."));
+      }
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_M)) {
+         AUD_SetMuted(!AUD_IsMuted());
+      }
       // I and O: the clip starts, or ends, where the video is now. P puts
       // it among the picks; one that is there already is changed with it.
-      SRCH_Hit* clip = &app_state->play_hit;
       B32       trimmed = 0;
       if (Core_WM_KeyPress(events, window, 0, WM_Key_I)) {
          clip->start_s = VID_Position(video);
@@ -368,15 +457,13 @@ _FR_Input(App_State* app_state) {
       return;
    }
 
-   // Backspace takes off a whole character: the bytes after its first are
-   // 10xxxxxx in UTF-8.
-   while (Core_WM_KeyPress(events, window, 0, WM_Key_Backspace) && app_state->query_size != 0) {
-      app_state->search_focused = 1;
-      app_state->search_caret_us = NowTimeUS();
-      app_state->query_size -= 1;
-      while (app_state->query_size != 0 && (app_state->query[app_state->query_size] & 0xC0) == 0x80) {
-         app_state->query_size -= 1;
+   // Esc while a clip plays and the search bar was clicked: the keys are
+   // the player's again.
+   if (app_state->play_video != 0) {
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_Esc)) {
+         app_state->search_focused = 0;
       }
+      return;
    }
    // Esc closes the Folders panel or the picks if one is up, else empties
    // the search.
@@ -838,13 +925,16 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       } else if (app_state->play_video != 0) {
          VID_Video* video = app_state->play_video;
          SRCH_Hit* clip = &app_state->play_hit;
+         F64       fps = app_state->play_fps;
          String8   clip_is = (clip->end_s > clip->start_s)
-                                 ? PushStr8F(scratch.arena, "   %s %S to %S", (app_state->play_pick != 0) ? "pick" : "clip",
-                                             _FR_Clock(scratch.arena, clip->start_s), _FR_Clock(scratch.arena, clip->end_s + 0.5))
+                                 ? PushStr8F(scratch.arena, "   %s %S to %S (%.1f s)", (app_state->play_pick != 0) ? "pick" : "clip",
+                                             _FR_Timecode(scratch.arena, clip->start_s, fps),
+                                             _FR_Timecode(scratch.arena, clip->end_s, fps), clip->end_s - clip->start_s)
                                  : Str8Lit("");
-         status = PushStr8F(scratch.arena, "%S   %S / %S%S   %s", app_state->play_name,
-                            _FR_Clock(scratch.arena, VID_Position(video)), _FR_Clock(scratch.arena, VID_Duration(video)), clip_is,
-                            VID_IsPlaying(video) ? "" : "Paused");
+         status = PushStr8F(scratch.arena, "%S   %S / %S%S   %s%s%s", app_state->play_name,
+                            _FR_Timecode(scratch.arena, VID_Position(video), fps), _FR_Clock(scratch.arena, VID_Duration(video)),
+                            clip_is, VID_IsPlaying(video) ? "" : "Paused  ", app_state->play_loop ? "Loop  " : "",
+                            AUD_IsMuted() ? "Muted" : "");
       } else if (library->folders.node_count == 0) {
          status = Str8Lit("No videos yet.");
       } else {
@@ -919,6 +1009,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             }
          }
          if (UI_Clicked(UI_SignalFromBox(player))) {
+            app_state->search_focused = 0;
             VID_SetPlaying(video, !VID_IsPlaying(video));
          }
 
@@ -1352,9 +1443,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
 
       //- bgz: the foot: what can be done
       _FR_BuildBar(R2F32P(0, 0, window_dim.x, bar_h), pad, Str8Lit("dim"),
-                   (app_state->play_video != 0)
-                       ? Str8Lit("Space or a click pauses and plays. Left and Right go 5 seconds, a click on the line anywhere. I and O "
-                                 "start and end the clip here. P picks it. Esc goes back.")
+                   (app_state->play_video != 0 && app_state->search_focused)
+                       ? Str8Lit("Type to search again. Esc gives the keys back to the player.")
+                   : (app_state->play_video != 0)
+                       ? Str8Lit("Space, K and L pause and play. , and . step a frame. Left and Right 5 s, with Shift 1 s. Home, End: "
+                                 "the clip's ends. I, O trim it. P picks. Ctrl+/ loops. M mutes. Esc goes back.")
                        : folders_shown
                              ? Str8Lit("Add a folder to search its videos, or Remove one. Esc or the Folders button goes back.")
                              : picks_shown

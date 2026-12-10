@@ -26,9 +26,16 @@ results and what they were found for (`results_arena`, `results_query`,
   sound match" when by both), its folder. A click plays it.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) in the list's place, from the clip's start; `_FR_UpdatePlaying` stops it
-  at the clip's end, once (`play_to_end`); `_FR_StopPlaying`. While a clip
-  is open the keys are the player's: Space (or a click) pauses and plays,
-  Left and Right go 5 seconds, Esc goes back to the hits. Under the picture
+  at the clip's end, once (`play_to_end`), or starts it again while
+  `play_loop` is on; `_FR_StopPlaying`. While a clip is open the keys are
+  the player's: Space (or a click), L and K pause and play; comma and
+  period, or J and L with K held, step a frame (`play_fps`, from
+  `VID_DecoderMediaInfo`); J, Left and Right go 5 seconds, with Shift 1;
+  Home and End go to the clip's ends; Ctrl+/ loops; M mutes everything
+  (`AUD_SetMuted`); Esc goes back to the hits. The status line has where
+  it is to the frame (`_FR_Timecode`). Backspace edits the search all the
+  same, and a click on the search bar gives it the typing until Esc: a
+  changed search stops the clip and shows the hits. Under the picture
   is the whole video as a line (`###timeline`, its pieces floating boxes at
   their places): the clip played on it, the search's other clips in the
   same video, and where it is now. A press or a drag on it seeks there.
@@ -63,4 +70,6 @@ results and what they were found for (`results_arena`, `results_query`,
   it either way.
 - The search bar has no cursor to move, no selection and no paste: typing
   adds at the end, Backspace takes off the last character.
-- The player has no volume.
+- The player has no volume but mute, plays only forwards and only at its
+  own speed: J and L as shuttles need those in the slideshow's video and
+  audio layers first.

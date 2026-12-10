@@ -97,6 +97,9 @@ struct App_State {
    String8    play_path;
    B32        play_to_end;
    U64        play_pick; // which of the picks it is, plus one. 0: a hit that is not one
+   F64        play_fps;  // the video's frames a second, for stepping a frame and the time shown. 25 if the file does not say
+   F64        play_last_s; // where it was as of the last frame, for seeing it play past the clip's end
+   B32        play_loop;   // the clip plays over and over: at its end it starts again. For every clip, until turned off
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. Always a string that lasts (a literal).
