@@ -180,6 +180,12 @@ videos and the models are.
   every seek asked for is shown, 10 to 15 each half second, in 31 to 48
   ms. Stage 4, the graphics card's decoder in the player, is in and not
   yet measured.
+- The reel (on `faster_scrub`, type-checked, not yet tried): a search
+  opens its first hit, stopped, and the player has a line with the first
+  30 hits back to back, to scrub and play across as one video
+  (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
+  hit. To come: several picks from one video, and the same line for the
+  picks.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

@@ -24,6 +24,16 @@ results and what they were found for (`results_arena`, `results_query`,
   name, its stretch, how well it matched as 1 to 100 (the hit's score
   times 100; "sound match" when it was found by its sound, "picture and
   sound match" when by both), its folder. A click plays it.
+- The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
+  to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
+  opens its first hit, stopped, with what is typed still going to the
+  search bar (`play_auto`: until a row is clicked, the next search opens
+  its own). In the player's bar, above the close-up, `###reel` has each
+  hit as wide as it is long, the open one lit, and where it is; a press
+  or a drag goes there, another hit being opened at the next frame's
+  start (`play_reel_go`). At a hit's end it plays on into the next
+  (`play_reel`, the button beside loop); Page Down and Page Up go a hit
+  on or back.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list, which stays (`###content`: the
   list's column, narrower, then `###player column`), from the clip's

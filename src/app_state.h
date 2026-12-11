@@ -114,6 +114,13 @@ struct App_State {
    F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none
    B32        play_close;     // the player's Close was clicked: closed at the next frame's start
    B32        play_trim_drag; // one of the clip's ends is being dragged: the close-up stays as it is
+   // The reel: the search's first hits that are clips, back to back on a
+   // line of their own in the player (_FR_ReelIdx).
+   B32        play_reel;        // at a hit's end, on to the next of them
+   B32        play_auto;        // the clip was opened by a search, not picked: the next search opens its own
+   U64        play_reel_go;     // a hit of the reel to open at the next frame's start: which of the results, plus one. 0: none
+   F64        play_reel_go_s;   // and where in its video
+   F64        play_reel_go_play; // and the shuttle to play it at. 0: stopped
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. Always a string that lasts (a literal).
