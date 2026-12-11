@@ -145,8 +145,20 @@ results and what they were found for (`results_arena`, `results_query`,
   with Up, Down (among the folder's) and Remove, a click playing one, and
   "< Folders", "Send to Resolve..." and Clear above. "Send to Resolve..."
   asks where to save (`PICK_SaveFile`, a folder's file named for its
-  search) and writes that folder's picks as a timeline (`PCK_Export`);
-  "Send all to Resolve..." above the folders writes all of them as one.
+  search) and writes that folder's picks as a timeline (`PCK_Export`).
+  The buttons were since renamed: "Timeline file..." does that, for a
+  folder or above the folders for all of them; "Send new to Resolve" (a
+  folder's, or "Send all new to Resolve") puts the picks not sent yet
+  straight into the project open in Resolve Studio (`_FR_SendToResolve`):
+  they are written to `bin\local\resolve_send.txt` and
+  `data\resolve\send_to_resolve.lua` is run with Resolve's
+  `fuscript.exe`, through `ChildProcessLaunch`. It makes a bin a search
+  under "Video Search" with the videos in it, and puts the picks on the
+  end of the timeline that is open (or a new one, "Video Search").
+  `_FR_UpdateResolve`, once a frame, reads what it prints and marks the
+  picks it put in `sent` ("in Resolve" on their rows; a folder's row says
+  how many are not in yet). Resolve has to be open, and its preference
+  External scripting using set to Local.
 - The Folders panel, in the list's place when `folders_open` is set (the
   Folders button beside the search bar) or there are no folders: each
   folder with how many videos it has and a Remove button, and "Add a

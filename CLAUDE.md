@@ -203,6 +203,11 @@ videos and the models are.
   Picks tab has a folder for each search, named what was searched (the
   pick's `query`); a click opens it, and each folder is sent to Resolve
   as its own timeline, named for the search, or all of them as one.
+  "Send new to Resolve" puts the picks not sent yet straight into the
+  project open in Resolve Studio, on the end of the open timeline, each
+  search's videos in a bin of its own (`_FR_SendToResolve`,
+  `data/resolve/send_to_resolve.lua` run with Resolve's `fuscript.exe`);
+  sent picks are marked (`PCK_Pick.sent`). Not yet tried in Resolve.
 - Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
   (`src/undo`: each step is the whole of what is edited, kept flat and

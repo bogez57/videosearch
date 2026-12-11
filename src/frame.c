@@ -803,6 +803,114 @@ _FR_Input(App_State* app_state) {
    }
 }
 
+//~ bgz: sending picks to Resolve
+//
+// The picks not sent yet, of one search (folder) or of all, go into the
+// project open in DaVinci Resolve Studio: data\resolve\send_to_resolve.lua,
+// run with Resolve's fuscript.exe, which talks to it (its preference
+// External scripting using: Local). The picks are in a file it reads; what
+// it prints says which went in (_FR_UpdateResolve).
+
+#define _FR_FUSCRIPT_PATH "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\fuscript.exe"
+
+internal void
+_FR_SendToResolve(App_State* app_state, B32 all, String8 folder) {
+   PCK_Picks* picks = app_state->picks;
+   Temp       scratch = ScratchBegin(0, 0);
+   String8    script = PushStr8F(scratch.arena, "%S\\..\\data\\resolve\\send_to_resolve.lua", GetProcessInfo()->binary_path);
+   String8    job_path = PushStr8F(scratch.arena, "%S\\resolve_send.txt", FR_LocalFolder(scratch.arena));
+   if (app_state->resolve_running) {
+      FR_Notice(app_state, Str8Lit("Still sending the last ones to Resolve."));
+   } else if (!ProcessIsRunning(Str8Lit("Resolve.exe"))) {
+      FR_Notice(app_state, Str8Lit("Resolve is not open: open it, with the project to send them to, first."));
+   } else if (!FilePathExists(Str8Lit(_FR_FUSCRIPT_PATH)) || !FilePathExists(script)) {
+      FR_Notice(app_state, Str8Lit("Resolve's fuscript.exe, or data\\resolve\\send_to_resolve.lua, is not there: the log says where."));
+      LogUserErrorF("Sending to Resolve needs %s and %S\n", _FR_FUSCRIPT_PATH, script);
+   } else {
+      // The picks sent, as they are now: they are found again by these when
+      // the script says which went in.
+      ArenaClear(app_state->resolve_arena);
+      app_state->resolve_picks = PushArray(app_state->resolve_arena, PCK_Pick, picks->count + 1);
+      app_state->resolve_count = 0;
+      String8List lines = {0};
+      for (U64 i = 0; i < picks->count; i += 1) {
+         PCK_Pick* pick = &picks->v[i];
+         if (!pick->sent && (all || Str8Match(pick->query, folder, 0))) {
+            PCK_Pick* kept = &app_state->resolve_picks[app_state->resolve_count++];
+            *kept = *pick;
+            kept->path = PushStr8Copy(app_state->resolve_arena, pick->path);
+            Str8ListPushF(scratch.arena, &lines, "%llu\t%llu\t%S\t%S\n", (unsigned long long)(pick->start_s * 1000.0 + 0.5),
+                          (unsigned long long)(pick->end_s * 1000.0 + 0.5), pick->path, pick->query);
+         }
+      }
+      if (app_state->resolve_count == 0) {
+         FR_Notice(app_state, Str8Lit("Nothing new to send: these are all in Resolve already."));
+      } else if (!WriteDataToFilePath(job_path, Str8ListJoin(scratch.arena, &lines, 0))) {
+         FR_Notice(app_state, Str8Lit("The list for Resolve could not be written."));
+      } else {
+         String8 command = PushStr8F(scratch.arena, "set \"VIDEOSEARCH_JOB=%S\" && \"%s\" \"%S\" 2>&1", job_path, _FR_FUSCRIPT_PATH, script);
+         app_state->resolve_process = ChildProcessLaunch(command, Str8Lit(""));
+         app_state->resolve_running = 1;
+         app_state->resolve_output = Str8Lit("");
+         LogInfoF("Sending %llu picks to Resolve: %S\n", (unsigned long long)app_state->resolve_count, command);
+         FR_Notice(app_state, PushStr8F(scratch.arena, "Sending %llu clips to Resolve...", (unsigned long long)app_state->resolve_count));
+      }
+   }
+   ScratchEnd(scratch);
+}
+
+// Once a frame while the script runs: what it has printed, and when it is
+// done, the picks it says went in marked sent.
+internal void
+_FR_UpdateResolve(App_State* app_state) {
+   if (app_state->resolve_running) {
+      String8 more = ChildProcessReadOutput(app_state->resolve_arena, app_state->resolve_process);
+      if (more.size != 0) {
+         app_state->resolve_output = PushStr8F(app_state->resolve_arena, "%S%S", app_state->resolve_output, more);
+      }
+      ChildProcessStatus status = StatusFromChildProcess(app_state->resolve_process);
+      if (!status.running || status.launch_failed) {
+         app_state->resolve_running = 0;
+         ChildProcessRelease(app_state->resolve_process);
+         Temp    scratch = ScratchBegin(0, 0);
+         String8 output = app_state->resolve_output;
+         String8 error = Str8Lit("");
+         String8 timeline = Str8Lit("");
+         U64     sent = 0;
+         LogInfoF("Resolve's script said:\n%S\n", output);
+         for (U64 pos = 0; pos < output.size;) {
+            U64 end = pos;
+            while (end < output.size && output.str[end] != '\n') end += 1;
+            String8 line = Str8SkipChopWhitespace(Str8Substr(output, R1U64(pos, end)));
+            pos = end + 1;
+            if (Str8Match(Str8Prefix(line, 17), Str8Lit("VIDEOSEARCH SENT "), 0)) {
+               U64 n = 0;
+               for (U64 c = 17; c < line.size && line.str[c] >= '0' && line.str[c] <= '9'; c += 1) n = n * 10 + (U64)(line.str[c] - '0');
+               if (n >= 1 && n <= app_state->resolve_count) {
+                  PCK_Pick* kept = &app_state->resolve_picks[n - 1];
+                  S64       idx = PCK_Find(app_state->picks, kept->path, kept->start_s, kept->end_s);
+                  if (idx >= 0) PCK_SetSent(app_state->picks, (U64)idx);
+                  sent += 1;
+               }
+            } else if (Str8Match(Str8Prefix(line, 18), Str8Lit("VIDEOSEARCH ERROR "), 0)) {
+               error = PushStr8Copy(scratch.arena, Str8Skip(line, 18));
+            } else if (Str8Match(Str8Prefix(line, 21), Str8Lit("VIDEOSEARCH TIMELINE "), 0)) {
+               timeline = PushStr8Copy(scratch.arena, Str8Skip(line, 21));
+            }
+         }
+         if (error.size != 0) {
+            FR_Notice(app_state, PushStr8F(scratch.arena, "Not sent: %S", error));
+         } else if (sent == 0) {
+            FR_Notice(app_state, Str8Lit("Not sent: Resolve's script did not finish. The log has what it said."));
+         } else {
+            FR_Notice(app_state, PushStr8F(scratch.arena, "%llu of %llu clips are on the end of the timeline \"%S\" in Resolve.",
+                                           (unsigned long long)sent, (unsigned long long)app_state->resolve_count, timeline));
+         }
+         ScratchEnd(scratch);
+      }
+   }
+}
+
 // How long what is typed has to stay as it is before it is searched for: a
 // search holds the window up for as long as it takes, which with many
 // videos is longer than the time between two keys.
@@ -1569,6 +1677,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                B32 back = 0;
                B32 clear = 0;
                S64 send = -2; // the folder written as a timeline; -1: all of them
+               S64 send_new = -2; // the folder whose new picks go into Resolve; -1: all of them
                S64 open_to = -1;
                S64 remove_folder = -1;
                S64 remove = -1; // done after the list has been gone through
@@ -1591,7 +1700,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      if (open >= 0) {
                         back = _FR_Button(Str8Lit("< Folders"), (F32)(S32)(110.0f * ui), button_h, "###picks back");
                         UI_Spacer(UI_Px(8.0f * ui, 1));
-                        if (_FR_Button(Str8Lit("Send to Resolve..."), (F32)(S32)(190.0f * ui), button_h, "###picks send")) {
+                        _fr_button_on = 1;
+                        if (_FR_Button(Str8Lit("Send new to Resolve"), (F32)(S32)(200.0f * ui), button_h, "###picks send new")) {
+                           send_new = open;
+                        }
+                        UI_Spacer(UI_Px(8.0f * ui, 1));
+                        if (_FR_Button(Str8Lit("Timeline file..."), (F32)(S32)(150.0f * ui), button_h, "###picks send")) {
                            send = open;
                         }
                         UI_Spacer(UI_Px(18.0f * ui, 1));
@@ -1605,7 +1719,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         clear = _FR_Button(Str8Lit("Clear"), (F32)(S32)(90.0f * ui), button_h, "###picks clear");
                      } else {
                         if (picks->count != 0) {
-                           if (_FR_Button(Str8Lit("Send all to Resolve..."), (F32)(S32)(220.0f * ui), button_h, "###picks send")) {
+                           _fr_button_on = 1;
+                           if (_FR_Button(Str8Lit("Send all new to Resolve"), (F32)(S32)(230.0f * ui), button_h, "###picks send new")) {
+                              send_new = -1;
+                           }
+                           UI_Spacer(UI_Px(8.0f * ui, 1));
+                           if (_FR_Button(Str8Lit("Timeline file..."), (F32)(S32)(150.0f * ui), button_h, "###picks send")) {
                               send = -1;
                            }
                            UI_Spacer(UI_Px(18.0f * ui, 1));
@@ -1635,10 +1754,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         //- bgz: a folder: its name, how much is in it, and its buttons
                         String8 name = folders[row_idx];
                         U64     count = 0;
+                        U64     new_count = 0; // not in Resolve yet
                         F64     seconds = 0;
                         for (U64 i = 0; i < picks->count; i += 1) {
                            if (Str8Match(picks->v[i].query, name, 0)) {
                               count += 1;
+                              new_count += !picks->v[i].sent;
                               seconds += Max(picks->v[i].end_s - picks->v[i].start_s, 0.0);
                            }
                         }
@@ -1657,10 +1778,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_Spacer(UI_Px(18.0f * ui, 1));
                            UI_SetNextPrefWidth(UI_Pct(1, 0));
                            UI_SetNextColorTag(Str8Lit("dim"));
-                           UI_Label(PushStr8F(scratch.arena, "%llu clips, %S", (unsigned long long)count, _FR_Clock(scratch.arena, seconds)));
-                           char* names[] = {"Send to Resolve...", "Remove"};
+                           UI_Label(PushStr8F(scratch.arena, "%llu clips, %S, %llu not in Resolve yet", (unsigned long long)count,
+                                              _FR_Clock(scratch.arena, seconds), (unsigned long long)new_count));
+                           char* names[] = {"Send new to Resolve", "Remove"};
                            for (U64 b = was_playing ? 1 : 0; b < ArrayCount(names); b += 1) {
-                              F32 w = (F32)(S32)(((b == 0) ? 190.0f : 90.0f) * ui);
+                              F32 w = (F32)(S32)(((b == 0) ? 200.0f : 90.0f) * ui);
                               UI_SetNextPrefWidth(UI_Px(w, 1));
                               UI_SetNextChildLayoutAxis(Axis2_Y);
                               UI_Box* column = UI_BuildBoxFromStringf(0, "###folder column %llu %lld", (unsigned long long)b, row_idx);
@@ -1670,7 +1792,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                                 row_idx)) {
                                     button_clicked = 1;
                                     if (b == 0) {
-                                       send = row_idx;
+                                       send_new = row_idx;
                                     } else {
                                        remove_folder = row_idx;
                                     }
@@ -1735,7 +1857,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         UI_Spacer(UI_Px(18.0f * ui, 1));
                         UI_SetNextPrefWidth(UI_TextDim(1, 1));
                         UI_SetNextColorTag(Str8Lit("dim"));
-                        UI_Label(when);
+                        UI_Label(pick->sent ? PushStr8F(scratch.arena, "%S, in Resolve", when) : when);
                         UI_Spacer(UI_Px(18.0f * ui, 1));
 
                         // The buttons, in the middle of the row's height.
@@ -1811,6 +1933,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                if ((move >= 0 || remove >= 0 || clear || remove_folder >= 0) && app_state->play_video != 0) {
                   app_state->play_pick = (U64)(PCK_Find(picks, app_state->play_path, app_state->play_hit.start_s,
                                                         app_state->play_hit.end_s) + 1);
+               }
+               if (send_new >= -1) {
+                  _FR_SendToResolve(app_state, send_new < 0, (send_new >= 0) ? folders[send_new] : Str8Lit(""));
                }
                // Windows' window for where to save it: the frame waits here until
                // it is answered. A folder's timeline is called what was searched.
@@ -2740,6 +2865,7 @@ FrameWork(App_State* app_state) {
    IDX_Update(app_state->indexer, app_state->library);
    SRCH_Update(app_state->search, app_state->library, app_state->indexer);
    _FR_UpdateResults(app_state);
+   _FR_UpdateResolve(app_state);
 
    // The UI tree, built after the input. UI_EndBuild lays it out; it is
    // drawn below.

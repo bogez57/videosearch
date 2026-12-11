@@ -4,16 +4,17 @@
 // See picks.h.
 
 // The file: a pick a line, its start, end and best moment in thousandths of
-// a second, its video's path and what was searched for, with tabs between.
+// a second, its video's path and what was searched for, with tabs between,
+// and "\tsent" at the end of one put into Resolve.
 internal void
 _PCK_Save(PCK_Picks* picks) {
    Temp        scratch = ScratchBegin(0, 0);
    String8List lines = {0};
    for (U64 i = 0; i < picks->count; i += 1) {
       PCK_Pick* pick = &picks->v[i];
-      Str8ListPushF(scratch.arena, &lines, "%llu\t%llu\t%llu\t%S\t%S\n", (unsigned long long)(pick->start_s * 1000.0 + 0.5),
+      Str8ListPushF(scratch.arena, &lines, "%llu\t%llu\t%llu\t%S\t%S%s\n", (unsigned long long)(pick->start_s * 1000.0 + 0.5),
                     (unsigned long long)(pick->end_s * 1000.0 + 0.5), (unsigned long long)(pick->best_s * 1000.0 + 0.5),
-                    pick->path, pick->query);
+                    pick->path, pick->query, pick->sent ? "\tsent" : "");
    }
    // Not being able to write it loses only the list.
    WriteDataToFilePath(picks->file_path, Str8ListJoin(scratch.arena, &lines, 0));
@@ -49,6 +50,10 @@ PCK_Alloc(String8 file_path) {
       }
       if (field_count == 4) {
          fields[4] = Str8Substr(line, R1U64(at, line.size));
+         B32 sent = Str8Match(Str8Postfix(fields[4], 5), Str8Lit("\tsent"), 0);
+         if (sent) {
+            fields[4] = Str8Prefix(fields[4], fields[4].size - 5);
+         }
          F64 seconds[3] = {0};
          for (U64 f = 0; f < 3; f += 1) {
             U64 ms = 0;
@@ -63,6 +68,7 @@ PCK_Alloc(String8 file_path) {
          pick->best_s = seconds[2];
          pick->path = PushStr8Copy(picks->arena, fields[3]);
          pick->query = PushStr8Copy(picks->arena, fields[4]);
+         pick->sent = sent;
       }
    }
    ScratchEnd(scratch);
@@ -93,6 +99,7 @@ PCK_Add(PCK_Picks* picks, String8 path, String8 query, F64 start_s, F64 end_s, F
       pick->start_s = start_s;
       pick->end_s = end_s;
       pick->best_s = best_s;
+      pick->sent = 0;
       _PCK_Save(picks);
    }
    return result;
@@ -134,14 +141,23 @@ PCK_Move(PCK_Picks* picks, U64 idx, S64 by) {
 
 internal void
 PCK_Set(PCK_Picks* picks, PCK_Pick* v, U64 count) {
+   // What has been put into Resolve stays so: that is not undone.
+   Temp scratch = ScratchBegin(0, 0);
+   B32* sent = PushArray(scratch.arena, B32, count + 1);
+   for (U64 i = 0; i < count; i += 1) {
+      S64 now = PCK_Find(picks, v[i].path, v[i].start_s, v[i].end_s);
+      sent[i] = (now >= 0) ? picks->v[now].sent : v[i].sent;
+   }
    ArenaClear(picks->arena);
    picks->count = Min(count, PCK_CAP);
    for (U64 i = 0; i < picks->count; i += 1) {
       picks->v[i] = v[i];
+      picks->v[i].sent = sent[i];
       picks->v[i].path = PushStr8Copy(picks->arena, v[i].path);
       picks->v[i].query = PushStr8Copy(picks->arena, v[i].query);
    }
    _PCK_Save(picks);
+   ScratchEnd(scratch);
 }
 
 internal void
@@ -149,6 +165,14 @@ PCK_SetRange(PCK_Picks* picks, U64 idx, F64 start_s, F64 end_s) {
    if (idx < picks->count) {
       picks->v[idx].start_s = start_s;
       picks->v[idx].end_s = end_s;
+      _PCK_Save(picks);
+   }
+}
+
+internal void
+PCK_SetSent(PCK_Picks* picks, U64 idx) {
+   if (idx < picks->count) {
+      picks->v[idx].sent = 1;
       _PCK_Save(picks);
    }
 }

@@ -180,6 +180,7 @@ _EntryPoint(CmdLine* cmdline) {
    app_state.thumbs = THM_Alloc();
    app_state.play_arena = ArenaAlloc();
    app_state.undo = UND_Alloc();
+   app_state.resolve_arena = ArenaAlloc();
 
    // The videos: the folders searched last time, and any on the command line.
    app_state.library = LIB_Alloc();

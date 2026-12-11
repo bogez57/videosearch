@@ -12,13 +12,16 @@ are to be cut together, and the timeline of them an editing program reads.
   its arena, which only `PCK_Clear` and `PCK_Set` empty.
 - `bin\local\picks.txt`: a pick a line - start, end and best moment in
   thousandths of a second, the path and the query, with tabs between -
-  written again on every change and read by `PCK_Alloc`.
+  written again on every change and read by `PCK_Alloc`; a pick put into
+  Resolve has `\tsent` at the end of its line (`sent`).
 
 ## Functions
 
 - `PCK_Alloc(file_path)`, `PCK_Find`, `PCK_Add` (0 if it is there already or
   there is no room), `PCK_Remove`, `PCK_Clear`, `PCK_Set` (all of them at once, for undo), `PCK_Move` (one place up or
-  down among the picks of the same search, past the next one with its query), `PCK_SetRange`, `PCK_Seconds`.
+  down among the picks of the same search, past the next one with its query), `PCK_SetRange`, `PCK_SetSent`, `PCK_Seconds`. `PCK_Set`
+  keeps `sent` as it is now for a pick that is there now: an undo does not
+  take a pick back out of Resolve.
 - `PCK_Export(picks, file_path)`: the picks as one timeline, each a cut of
   its video, one after another. The file is FCPXML 1.9, which DaVinci
   Resolve (17.4 and later) and Final Cut import:

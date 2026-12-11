@@ -63,6 +63,14 @@ struct App_State {
    UND_Undo*     undo; // what was edited, to step back through (src\undo)
    B32           picks_open;
    UI_ScrollRows picks_scroll;
+   // The picks being sent to Resolve (_FR_SendToResolve), as they were, and
+   // what the script has printed, on resolve_arena.
+   B32           resolve_running;
+   ChildProcess  resolve_process;
+   Arena*        resolve_arena;
+   PCK_Pick*     resolve_picks;
+   U64           resolve_count;
+   String8       resolve_output;
    B32           picks_folder_open; // a folder of them is shown, its name picks_folder: a search's picks are one
    U8            picks_folder[APP_QUERY_CAP];
    U64           picks_folder_size;
