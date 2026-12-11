@@ -44,6 +44,10 @@
 // How long a scrub's frame is waited for before the keyframe before it is
 // shown meanwhile. Shown sooner, every scrub would flash back to it.
 #define _VID_PREVIEW_WAIT_US 100000
+// A seek to no further than this past the last frame decoded is decoded on
+// to instead: a seek starts again from the keyframe before, often further
+// back than that.
+#define _VID_GO_ON_S 2.0
 
 typedef struct _VID_Frame _VID_Frame;
 struct _VID_Frame {
@@ -198,6 +202,8 @@ _VID_DecodeThread(void* p) {
    F64 speed = 1.0;
    F64 next_wanted_s = 0; // faster than 1x: frames from before this are not made into pixels
    U64 decoded_since_seek = 0;
+   F64 on_s = -1;        // the decoder's next frame is after this, with no seek. -1: not known
+   F64 frame_s = (video->info.frames_per_second > 0) ? 1.0 / video->info.frames_per_second : 0.04;
 
    for (;;) {
       //- bgz: wait until there is something to do, and choose what
@@ -249,7 +255,14 @@ _VID_DecodeThread(void* p) {
       }
 
       if (do_seek) {
-         VID_DecoderSeek(video->decoder, seek_time_s);
+         // Half a frame's leeway, as below: the frame showing at the time
+         // must not be one decoded already.
+         if (on_s >= 0 && seek_time_s - frame_s * 0.5 > on_s && seek_time_s - on_s < _VID_GO_ON_S) {
+            want_preview = 0; // the frame showing is nearer than a keyframe would be
+         } else {
+            VID_DecoderSeek(video->decoder, seek_time_s);
+            on_s = seek_time_s;
+         }
          skip_before = seek_time_s;
          picture_first = 1;
          next_wanted_s = 0;
@@ -300,9 +313,9 @@ _VID_DecodeThread(void* p) {
          // asked for has been decoded up to.
          F64 time_s = 0;
          B32 skipped = 0;
-         F64 frame_s = (video->info.frames_per_second > 0) ? 1.0 / video->info.frames_per_second : 0.04;
          F64 from_s = Max(skip_before, next_wanted_s) - frame_s * 0.5;
          B32 got_frame = VID_DecoderNextFrameIfFrom(video->decoder, want_preview ? -1.0 : from_s, pixels, &time_s, &skipped);
+         on_s = got_frame ? Max(on_s, time_s) : -1;
          B32 is_preview = (got_frame && want_preview && time_s < from_s);
          want_preview = 0;
          decoded_since_seek += (got_frame != 0);
@@ -424,6 +437,11 @@ VID_Close(VID_Video* video) {
    CondVarRelease(video->wake_decode);
    MutexRelease(video->mutex);
    ArenaRelease(video->arena);
+}
+
+internal String8
+VID_Path(VID_Video* video) {
+   return video->path;
 }
 
 internal R_Handle

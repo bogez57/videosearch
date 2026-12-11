@@ -39,6 +39,7 @@ internal B32 VID_NameIsVideo(String8 name);
 // card decodes it, and the processor if the card can't.
 internal VID_Video* VID_Open(String8 path, B32 on_card);
 internal void       VID_Close(VID_Video* video);
+internal String8    VID_Path(VID_Video* video); // as it was opened
 
 // Black until the first frame is in. As long as the video is open.
 internal R_Handle VID_Texture(VID_Video* video);

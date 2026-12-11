@@ -242,6 +242,9 @@ _EntryPoint(CmdLine* cmdline) {
 
    g_repaint_app_state = 0;
    VID_Close(app_state.play_video);
+   for (U64 i = 0; i < ArrayCount(app_state.play_parked); i += 1) {
+      VID_Close(app_state.play_parked[i]);
+   }
    AUD_Shutdown();
    THM_Stop(app_state.thumbs);
    IDX_Stop(app_state.indexer);

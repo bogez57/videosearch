@@ -50,7 +50,11 @@ shown meanwhile only when the frame is slow to come
 the player decodes on the graphics card unless `--cpu` (`VID_Open`'s
 `on_card`, stage 4); and faster than 1x one frame
 is made into pixels for each the screen shows (`_VID_SHOWN_A_SECOND`,
-`decode_speed`).
+`decode_speed`). A seek to no further than `_VID_GO_ON_S` (2 s) past the
+last frame decoded is decoded on to, not sought (`on_s` in the decode
+thread): a drag forward, or the jog, decodes only the frames between,
+not again from the keyframe before. `VID_Path` gives the path a video was
+opened with.
 
 ## Used by
 
@@ -61,7 +65,7 @@ is made into pixels for each the screen shows (`_VID_SHOWN_A_SECOND`,
 - `src/picks`: `VID_DecoderMediaInfo`, for the timeline it writes.
 - `frame.c`: the player, for the clip being played (`VID_Open`, `VID_Seek`,
   `VID_SetPlaying`, `VID_SetSpeed`, `VID_Update`, `VID_Texture`,
-  `VID_Close`).
+  `VID_Close`, `VID_Path`, `VID_Scrub`, `VID_StepFrame`).
 
 ## FFmpeg
 

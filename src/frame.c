@@ -239,7 +239,13 @@ FR_AddFolder(App_State* app_state, String8 path) {
 
 internal void
 _FR_StopPlaying(App_State* app_state) {
-   VID_Close(app_state->play_video);
+   if (app_state->play_video != 0) {
+      VID_SetPlaying(app_state->play_video, 0);
+      U64 last = ArrayCount(app_state->play_parked) - 1;
+      VID_Close(app_state->play_parked[last]);
+      MemoryCopy(&app_state->play_parked[1], &app_state->play_parked[0], last * sizeof(VID_Video*));
+      app_state->play_parked[0] = app_state->play_video;
+   }
    app_state->play_video = 0;
    app_state->undo->moved_on = 1;
 }
@@ -250,9 +256,22 @@ internal void
 _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
    // The video that is open already stays open: only the place changes.
    B32 same_video = (app_state->play_video != 0 && Str8Match(app_state->play_path, path, 0));
+   B32 was_parked = 0;
    if (!same_video) {
       _FR_StopPlaying(app_state);
-      app_state->play_video = VID_Open(path, app_state->use_gpu);
+      U64 count = ArrayCount(app_state->play_parked);
+      for (U64 i = 0; i < count && !was_parked; i += 1) {
+         VID_Video* parked = app_state->play_parked[i];
+         if (parked != 0 && Str8Match(VID_Path(parked), path, 0)) {
+            MemoryCopy(&app_state->play_parked[i], &app_state->play_parked[i + 1], (count - 1 - i) * sizeof(VID_Video*));
+            app_state->play_parked[count - 1] = 0;
+            app_state->play_video = parked;
+            was_parked = 1;
+         }
+      }
+      if (!was_parked) {
+         app_state->play_video = VID_Open(path, app_state->use_gpu);
+      }
    }
    app_state->search_focused = 0;
    if (app_state->play_video == 0) {
@@ -278,7 +297,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_zoom = 1; // the line shows the whole video
       app_state->play_zoom_to = 1;
       VID_SetSpeed(app_state->play_video, 1.0);
-      if (same_video || hit->start_s > 0) {
+      if (same_video || was_parked || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
       }
       VID_SetPlaying(app_state->play_video, 1);
@@ -2785,22 +2804,62 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         }
                         UI_SetNextPrefWidth(UI_TextDim(1, 1));
                         UI_SetNextColorTag(Str8Lit("dim"));
-                        UI_Label(_FR_Clock(scratch.arena, reel_s));
+                        UI_Label((app_state->reel_zoom > 1.0f)
+                                    ? PushStr8F(scratch.arena, "%S   %.*fx", _FR_Clock(scratch.arena, reel_s),
+                                                (app_state->reel_zoom < 10) ? 1 : 0, app_state->reel_zoom)
+                                    : _FR_Clock(scratch.arena, reel_s));
                         UI_Spacer(UI_Px(pad, 1));
                      }
+                     // Zoomed in by the wheel, the reel is wider than its line
+                     // and reel_scroll_x of it is off to the left.
                      F32 reel_gap = 2.0f;
-                     F32 reel_per_s = Max(line_w - reel_gap * (F32)(reel_count - 1), 1.0f) / (F32)Max(reel_s, 0.1);
+                     F32 gaps_w = reel_gap * (F32)(reel_count - 1);
+                     F32 whole_per_s = Max(line_w - gaps_w, 1.0f) / (F32)Max(reel_s, 0.1);
+                     F32 most_zoom = Max(line_w / 2.0f / whole_per_s, 1.0f); // down to two seconds across
+                     app_state->reel_zoom = Clamp(1.0f, app_state->reel_zoom, most_zoom);
+                     F32 reel_per_s = whole_per_s * app_state->reel_zoom;
+                     F32 reel_w = (F32)reel_s * reel_per_s + gaps_w;
+                     {
+                        // Where it is now stays in sight while it plays, or
+                        // when another clip is opened, but not while the
+                        // mouse is on the reel. Dragged past an end, the
+                        // reel goes by.
+                        F32 now_x = 0;
+                        for (S64 i = 0; i < reel_idx; i += 1) {
+                           now_x += (F32)(reel->v[i].end_s - reel->v[i].start_s) * reel_per_s + reel_gap;
+                        }
+                        if (reel_idx >= 0) {
+                           SRCH_Hit* hit = &reel->v[reel_idx];
+                           now_x += (F32)Clamp(0.0, VID_Position(video) - hit->start_s, hit->end_s - hit->start_s) * reel_per_s;
+                        }
+                        F32 scroll_x = app_state->reel_scroll_x;
+                        if (app_state->reel_drag) {
+                           F32 at_x = UI_Mouse().x - app_state->reel_drag_x0;
+                           if (at_x < pad) {
+                              scroll_x -= (pad - at_x) * 0.3f;
+                           } else if (at_x > pad + line_w) {
+                              scroll_x += (at_x - pad - line_w) * 0.3f;
+                           }
+                        } else if ((VID_IsPlaying(video) || reel_idx != app_state->reel_follow_idx) &&
+                                   (now_x < scroll_x || now_x > scroll_x + line_w)) {
+                           scroll_x = now_x - line_w * 0.1f;
+                        }
+                        app_state->reel_follow_idx = reel_idx;
+                        app_state->reel_scroll_x = Clamp(0.0f, scroll_x, Max(reel_w - line_w, 0.0f));
+                     }
                      F32 block_h = (F32)(S32)Max(12.0f * ui, reel_h - 6.0f * ui); // tall enough for the clips' pictures
                      F32 mid = (F32)(S32)(reel_h * 0.5f);
                      UI_SetNextPrefWidth(UI_Px(player_w, 1));
                      UI_SetNextPrefHeight(UI_Px(reel_h, 1));
-                     UI_Box* reel_box = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###reel");
+                     UI_Box* reel_box = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_Scroll | UI_BoxFlag_Clip, "###reel");
                      F32     mouse_x = UI_Mouse().x - reel_box->rect.x0;
                      S64     mouse_idx = -1; // the hit the mouse is on, and where in its video
                      F64     mouse_s = 0;
+                     F64     mouse_reel_s = 0; // and where in the reel
                      UI_Parent(reel_box) {
                         // The last built is drawn first: where it is now, then the clips.
-                        F32 x = pad;
+                        F32 x = pad - app_state->reel_scroll_x;
+                        F64 reel_at_s = 0;
                         for (U64 i = 0; i < reel->count; i += 1) {
                            SRCH_Hit* hit = &reel->v[i];
                            F32       w = (F32)(hit->end_s - hit->start_s) * reel_per_s;
@@ -2814,14 +2873,20 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            if (mouse_idx < 0 || mouse_x >= x) {
                               mouse_idx = (S64)i;
                               mouse_s = hit->start_s + Clamp(0.0, (F64)((mouse_x - x) / reel_per_s), hit->end_s - hit->start_s);
+                              mouse_reel_s = reel_at_s + (mouse_s - hit->start_s);
                            }
                            x += w + reel_gap;
+                           reel_at_s += hit->end_s - hit->start_s;
                         }
-                        x = pad;
+                        x = pad - app_state->reel_scroll_x;
                         for (U64 i = 0; i < reel->count; i += 1) {
                            SRCH_Hit* hit = &reel->v[i];
                            F32       w = (F32)(hit->end_s - hit->start_s) * reel_per_s;
                            F32 block_w = Max(w, 1.0f);
+                           if (x + block_w < 0 || x > player_w) {
+                              x += w + reel_gap; // out of sight
+                              continue;
+                           }
                            UI_SetNextRect(R2F32P(x, mid - block_h * 0.5f, x + block_w, mid + block_h * 0.5f));
                            UI_SetNextColorTag(((S64)i == reel_idx) ? Str8Lit("timeline_clip") : Str8Lit("timeline_other"));
                            UI_SetNextChildLayoutAxis(Axis2_Y);
@@ -2861,6 +2926,20 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         }
                      }
                      UI_Signal reel_signal = UI_SignalFromBox(reel_box);
+                     app_state->reel_drag = (UI_Pressed(reel_signal) || UI_Dragging(reel_signal));
+                     app_state->reel_drag_x0 = reel_box->rect.x0;
+                     // The wheel zooms, as on the video's line: twice as close a
+                     // turn, a quarter with Shift, the time under the mouse
+                     // staying under it. Turned sideways, it goes along.
+                     if (reel_signal.scroll.y != 0 && mouse_idx >= 0) {
+                        F32 by = (Core_WM_GetModifiers() & WM_Modifier_Shift) ? 1.25f : 2.0f;
+                        F32 zoom = Clamp(1.0f, app_state->reel_zoom * ((reel_signal.scroll.y < 0) ? by : 1.0f / by), most_zoom);
+                        F32 mouse_at_x = (F32)mouse_reel_s * whole_per_s * zoom + reel_gap * (F32)mouse_idx;
+                        app_state->reel_zoom = zoom;
+                        app_state->reel_scroll_x = mouse_at_x - (mouse_x - pad);
+                     } else if (reel_signal.scroll.x != 0) {
+                        app_state->reel_scroll_x += (F32)reel_signal.scroll.x * line_w * 0.1f;
+                     }
                      if (mouse_idx >= 0 && (UI_Pressed(reel_signal) || UI_Dragging(reel_signal))) {
                         if (UI_Pressed(reel_signal) && app_state->play_shuttle > 0) {
                            app_state->play_scrub_resume = app_state->play_shuttle;

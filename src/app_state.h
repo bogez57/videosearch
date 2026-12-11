@@ -126,6 +126,9 @@ struct App_State {
    // it - and play_name and play_path are on play_arena. play_to_end: the
    // clip's end stops it, once; played again or sought, it goes on past it.
    VID_Video* play_video;
+   // Videos played before, stopped and kept open, the last first: going
+   // back to one has no file to open and no first seek into it to wait for.
+   VID_Video* play_parked[4];
    Arena*     play_arena;
    SRCH_Hit   play_hit;
    String8    play_name;
@@ -165,6 +168,11 @@ struct App_State {
    U64        play_reel_go;     // a hit of the reel to open at the next frame's start: which of the results, plus one. 0: none
    F64        play_reel_go_s;   // and where in its video
    F64        play_reel_go_play; // and the shuttle to play it at. 0: stopped
+   F32        reel_zoom;         // how many times wider than its line the reel is: the wheel. 1, or 0: all of it
+   F32        reel_scroll_x;     // how much of it is off to the left, zoomed in
+   B32        reel_drag;         // the mouse is held on it: past an end, it goes by
+   F32        reel_drag_x0;      // where it is on the screen, for that
+   S64        reel_follow_idx;   // the clip it was on: another one is scrolled to
    U64        play_result_go;   // or one of the results, plus one, off the reel's page: into the page before or after
 
    // A line of text shown for a few seconds: a folder added, a folder

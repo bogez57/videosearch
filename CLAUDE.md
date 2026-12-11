@@ -201,6 +201,15 @@ videos and the models are.
   a marked section is a pick at once (`_FR_PickSection`).
   A pick folder open in the list is the reel instead ("PICKS REEL", its
   picks in order, `_FR_ReelGet`; type-checked, not yet tried).
+- The reel zoomed and smoother (type-checked, not yet tried): the wheel
+  over it zooms about the mouse, a drag past its end moves it along
+  (`reel_zoom`, `reel_scroll_x`); the last four videos played stay open,
+  stopped (`play_parked`), so going back to one has no opening or first
+  seek to wait for; and a seek up to 2 s forward of where the decoder is
+  decodes on to it instead of going back to the keyframe
+  (`_VID_GO_ON_S`). The log had seeks in J's long movies at 50 to 180
+  ms, 100 frames decoded each, and every reel crossing opening the file
+  again (a first seek 265 ms).
 - The jog (type-checked, not yet tried): a little
   ball between < and > beside the 10 second buttons; pressed and dragged
   sideways it goes a frame for every 5 pixels, as Resolve's jog does

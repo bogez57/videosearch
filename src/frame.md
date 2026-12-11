@@ -88,7 +88,14 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   or a drag goes there, another hit being opened at the next frame's
   start (`play_reel_go`). At a hit's end it plays on into the next
   (`play_reel`, the button beside loop); Page Down and Page Up go a hit
-  on or back.
+  on or back. The wheel over the reel zooms it, twice as close a turn (a
+  quarter with Shift), the time under the mouse staying there, down to
+  two seconds across, the zoom in the title (`reel_zoom`); zoomed, the
+  part off to the left is `reel_scroll_x`, a sideways wheel goes along,
+  a drag past either end of it moves it that way (`reel_drag`), and it
+  keeps where it is now in sight while it plays or when another clip is
+  opened (`reel_follow_idx`), not while the mouse is held. Clips out of
+  sight are not built.
 - Several sections of one video: N, or the + beside Pick, makes the
   clip a new section from where the video is (`_FR_NewSection`: no longer
   the pick it was, which stays), a pick of its own at once. The
@@ -118,7 +125,11 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   at the release (`play_scrub_resume`); the row whose clip
   is open is lit (`play_from`, `play_pick`). `_FR_UpdatePlaying` stops it
   at the clip's end, once (`play_to_end`), or starts it again while
-  `play_loop` is on; `_FR_StopPlaying`.
+  `play_loop` is on; `_FR_StopPlaying` stops the video and keeps it
+  open among the last four (`play_parked`, closed when a fifth comes or
+  the program ends), and `_FR_PlayClip` takes one back from there
+  (`VID_Path`) rather than opening its file again: going from one video
+  to another and back on the reel waits for no opening and no first seek.
 - The player's column, from the top: the picture (a click pauses and
   plays; a double click on its left half goes back 10 seconds, on its
   right half on 10, each click more another 10: `play_skip_us`,
