@@ -814,7 +814,7 @@ _FR_Input(App_State* app_state) {
 #define _FR_FUSCRIPT_PATH "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\fuscript.exe"
 
 internal void
-_FR_SendToResolve(App_State* app_state, B32 all, String8 folder) {
+_FR_SendToResolve(App_State* app_state, B32 all, String8 folder, B32 again) {
    PCK_Picks* picks = app_state->picks;
    Temp       scratch = ScratchBegin(0, 0);
    String8    script = PushStr8F(scratch.arena, "%S\\..\\data\\resolve\\send_to_resolve.lua", GetProcessInfo()->binary_path);
@@ -835,7 +835,7 @@ _FR_SendToResolve(App_State* app_state, B32 all, String8 folder) {
       String8List lines = {0};
       for (U64 i = 0; i < picks->count; i += 1) {
          PCK_Pick* pick = &picks->v[i];
-         if (!pick->sent && (all || Str8Match(pick->query, folder, 0))) {
+         if ((again || !pick->sent) && (all || Str8Match(pick->query, folder, 0))) {
             PCK_Pick* kept = &app_state->resolve_picks[app_state->resolve_count++];
             *kept = *pick;
             kept->path = PushStr8Copy(app_state->resolve_arena, pick->path);
@@ -844,7 +844,7 @@ _FR_SendToResolve(App_State* app_state, B32 all, String8 folder) {
          }
       }
       if (app_state->resolve_count == 0) {
-         FR_Notice(app_state, Str8Lit("Nothing new to send: these are all in Resolve already."));
+         FR_Notice(app_state, Str8Lit("Nothing new to send: these are all in Resolve already. Shift and the button sends them again."));
       } else if (!WriteDataToFilePath(job_path, Str8ListJoin(scratch.arena, &lines, 0))) {
          FR_Notice(app_state, Str8Lit("The list for Resolve could not be written."));
       } else {
@@ -1939,7 +1939,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                                         app_state->play_hit.end_s) + 1);
                }
                if (send_new >= -1) {
-                  _FR_SendToResolve(app_state, send_new < 0, (send_new >= 0) ? folders[send_new] : Str8Lit(""));
+                  // With Shift, the ones sent already go again too.
+                  _FR_SendToResolve(app_state, send_new < 0, (send_new >= 0) ? folders[send_new] : Str8Lit(""),
+                                    (Core_WM_GetModifiers() & WM_Modifier_Shift) != 0);
                }
                // Windows' window for where to save it: the frame waits here until
                // it is answered. A folder's timeline is called what was searched.

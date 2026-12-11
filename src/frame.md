@@ -156,7 +156,9 @@ results and what they were found for (`results_arena`, `results_query`,
   end of the timeline that is open (or a new one, "Video Search").
   `_FR_UpdateResolve`, once a frame, reads what it prints and marks the
   picks it put in `sent` ("in Resolve" on their rows; a folder's row says
-  how many are not in yet). Resolve has to be open, and its preference
+  how many are not in yet); with Shift the button sends the sent ones
+  again too. The script counts a clip's start and end in the timeline's
+  frames, as `AppendToTimeline` does. Resolve has to be open, and its preference
   External scripting using set to Local.
 - The Folders panel, in the list's place when `folders_open` is set (the
   Folders button beside the search bar) or there are no folders: each

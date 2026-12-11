@@ -8,7 +8,8 @@
 -- with the videos its picks are from, as links to the files. The picks go
 -- on the end of the timeline that is open, or of a new one, "Video Search".
 -- What is printed is read by the app: "VIDEOSEARCH SENT n" for each line of
--- the job that went in, "VIDEOSEARCH ERROR ..." when nothing could.
+-- the job that went in, "VIDEOSEARCH ERROR ..." when nothing could, and
+-- for the log what Resolve knows of each video and where each clip landed.
 
 local function fail(why)
    print("VIDEOSEARCH ERROR " .. why)
@@ -83,6 +84,10 @@ if timeline == nil then
    project:SetCurrentTimeline(timeline)
 end
 
+-- AppendToTimeline's start and end are counted in the timeline's frames,
+-- whatever the video's own rate, and the end is the frame after the last.
+local timeline_fps = tonumber(timeline:GetSetting("timelineFrameRate")) or tonumber(project:GetSetting("timelineFrameRate")) or 24
+
 local infos = {}
 local lines = {} -- which of the job's lines each of infos is
 for n, pick in ipairs(picks) do
@@ -104,17 +109,18 @@ for n, pick in ipairs(picks) do
    if clip == nil then
       print("VIDEOSEARCH MISSING " .. pick.path)
    else
-      local fps = tonumber(clip:GetClipProperty("FPS")) or 24
-      local first = math.floor(pick.start_ms / 1000 * fps + 0.5)
-      local last = math.floor(pick.end_ms / 1000 * fps + 0.5) - 1
+      local first = math.floor(pick.start_ms / 1000 * timeline_fps + 0.5)
+      local last = math.floor(pick.end_ms / 1000 * timeline_fps + 0.5)
       if pick.end_ms <= pick.start_ms then
+         local fps = tonumber(clip:GetClipProperty("FPS")) or timeline_fps
          first = 0
-         last = (tonumber(clip:GetClipProperty("Frames")) or 1) - 1
+         last = math.floor((tonumber(clip:GetClipProperty("Frames")) or 1) / fps * timeline_fps)
       end
-      infos[#infos + 1] = {mediaPoolItem = clip, startFrame = first, endFrame = math.max(last, first)}
+      last = math.max(last, first + 1)
+      infos[#infos + 1] = {mediaPoolItem = clip, startFrame = first, endFrame = last}
       -- What Resolve knows of the video, for the log: to see where its frames are counted from.
-      print(string.format("VIDEOSEARCH CLIP %d asked %d to %d ms, frames %d to %d; FPS %s, Frames %s, Start %s, End %s, Start TC %s, End TC %s, Duration %s",
-                          n, pick.start_ms, pick.end_ms, first, math.max(last, first), tostring(clip:GetClipProperty("FPS")),
+      print(string.format("VIDEOSEARCH CLIP %d asked %d to %d ms, timeline frames %d to %d at %s; FPS %s, Frames %s, Start %s, End %s, Start TC %s, End TC %s, Duration %s",
+                          n, pick.start_ms, pick.end_ms, first, last, tostring(timeline_fps), tostring(clip:GetClipProperty("FPS")),
                           tostring(clip:GetClipProperty("Frames")), tostring(clip:GetClipProperty("Start")),
                           tostring(clip:GetClipProperty("End")), tostring(clip:GetClipProperty("Start TC")),
                           tostring(clip:GetClipProperty("End TC")), tostring(clip:GetClipProperty("Duration"))))
