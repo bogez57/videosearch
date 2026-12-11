@@ -34,8 +34,11 @@ results and what they were found for (`results_arena`, `results_query`,
   following the video as it plays out of what is shown. Under the line
   is all of the video in little with the part shown lit and where it is
   (`###over_view`); a drag there moves what the line shows
-  (`play_pan_drag`). Zoomed, the buttons' row says from when to when and
-  how many times closer.
+  (`play_pan_drag`), and at its two ends, always, from when to when the
+  line shows and how many times closer (`###over_times`). With Shift a
+  press and a drag on the line mark another section of the video, from
+  the press to the mouse (`play_select_drag`); a click alone, five
+  seconds.
 - The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
   to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
   opens its first hit, stopped, with what is typed still going to the

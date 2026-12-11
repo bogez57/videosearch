@@ -115,6 +115,8 @@ struct App_State {
    F64        play_zoom_at_s; // the time that stays where it is on the line meanwhile, and how far along the line that is, 0 to 1
    F64        play_zoom_frac;
    B32        play_pan_drag;  // the line's overview is being dragged: what the line shows goes with the mouse
+   B32        play_select_drag; // with Shift, a drag on the line is marking another section, from play_select_s
+   F64        play_select_s;
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
    F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none
    B32        play_close;     // the player's Close was clicked: closed at the next frame's start
