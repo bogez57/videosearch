@@ -119,6 +119,9 @@ struct App_State {
    B32        play_select_drag; // with Shift, a drag on the line is marking another section, from play_select_s
    F64        play_select_s;
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
+   F32        play_jog_x;      // the jog: where the mouse pressed it, the time then, and how many frames from it the drag is
+   F64        play_jog_s;
+   S64        play_jog_frames;
    F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none
    B32        play_close;     // the player's Close was clicked: closed at the next frame's start
    B32        play_trim_drag; // one of the clip's ends is being dragged: the close-up stays as it is

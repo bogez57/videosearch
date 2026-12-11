@@ -2216,6 +2216,63 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         VID_Seek(video, Max(VID_Position(video) + skip_s, 0.0));
                         app_state->play_to_end = 0;
                      }
+
+                     // The jog, as Resolve's: pressed and dragged sideways it
+                     // goes a frame for every few pixels the mouse moves,
+                     // stopped, from where it was. Its ridges move with the
+                     // video, a frame's pixels a frame.
+                     {
+                        F32 jog_w = (F32)(S32)(96.0f * ui);
+                        F32 frame_px = Max((F32)(S32)(5.0f * ui), 3.0f);
+                        F32 ridge_gap = (F32)(S32)(8.0f * ui);
+                        UI_Spacer(UI_Px(gap, 1));
+                        UI_SetNextPrefWidth(UI_Px(jog_w, 1));
+                        UI_SetNextColorTag(Str8Lit("button"));
+                        UI_SetNextHoverCursor(WM_Cursor_LeftRight);
+                        UI_Box* jog = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder |
+                                                                UI_BoxFlag_Clip,
+                                                             "###jog");
+                        UI_Signal jog_signal = UI_SignalFromBox(jog);
+                        for EachEnumVal(Corner, corner) {
+                           jog->corner_radii[corner] = (F32)(S32)(button_h * 0.18f);
+                        }
+                        if (UI_Hovering(jog_signal) || UI_Dragging(jog_signal)) {
+                           jog->background_color = UI_ThemeColor(Str8Lit("button hot"), UI_ColorSlot_Background);
+                        }
+                        UI_Parent(jog) {
+                           F64 frame_at = VID_Position(video) * app_state->play_fps;
+                           F32 shift = (F32)fmod(frame_at * (F64)frame_px, (F64)ridge_gap);
+                           for (S32 r = 0; (F32)r * ridge_gap < jog_w + ridge_gap; r += 1) {
+                              F32 x = (F32)r * ridge_gap - shift;
+                              F32 edge = Min(x, jog_w - x) / (jog_w * 0.5f); // 0 at its ends, 1 in the middle: a wheel seen side on
+                              if (edge <= 0) continue;
+                              F32 half_h = button_h * (0.15f + 0.2f * edge);
+                              UI_SetNextRect(R2F32P(x, button_h * 0.5f - half_h, x + 1.0f, button_h * 0.5f + half_h));
+                              UI_SetNextColorTag(Str8Lit("dim"));
+                              UI_Box* ridge = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###jog ridge %d", r);
+                              ridge->background_color = UI_ThemeColor(Str8Lit("timeline_now"), UI_ColorSlot_Background);
+                              ridge->background_color.w = 0.15f + 0.45f * edge;
+                           }
+                        }
+                        if (UI_Pressed(jog_signal)) {
+                           if (app_state->play_shuttle != 0) {
+                              _FR_Shuttle(app_state, 0);
+                           }
+                           app_state->play_jog_x = UI_Mouse().x;
+                           app_state->play_jog_s = VID_Position(video);
+                           app_state->play_jog_frames = 0;
+                           app_state->play_to_end = 0;
+                        }
+                        if (UI_Dragging(jog_signal)) {
+                           S64 frames = (S64)floor((UI_Mouse().x - app_state->play_jog_x) / frame_px + 0.5f);
+                           if (frames != app_state->play_jog_frames) {
+                              app_state->play_jog_frames = frames;
+                              F64 to_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, Max(duration_s, 0.0));
+                              VID_Scrub(video, to_s);
+                              app_state->play_scrub_s = to_s;
+                           }
+                        }
+                     }
                      UI_Spacer(UI_Px(group, 1));
                      UI_SetNextPrefWidth(UI_TextDim(1, 1));
                      UI_Label(_FR_Clock(scratch.arena, VID_Position(video)));

@@ -40,6 +40,11 @@ results and what they were found for (`results_arena`, `results_query`,
   the press to the mouse (`play_select_drag`); a click alone, five
   seconds. A section marked so, or with N or the +, is in the picks at
   once (`_FR_PickSection`).
+- The jog (`###jog`), beside the 10 second buttons, as Resolve's: a
+  press stops the video, and a drag sideways from there goes a frame for
+  every 5 pixels (`play_jog_x`, `play_jog_s`, `play_jog_frames`, sought
+  with `VID_Scrub` when the frame changes). Its ridges move a frame's
+  pixels a frame, with the video.
 - Undo: Ctrl+Z steps back through what was edited (a pick added, taken
   out, moved, all cleared; a clip's ends dragged or set with I and O; a
   section marked), Ctrl+Y or Ctrl+Shift+Z on again (`_FR_Undo`, the
