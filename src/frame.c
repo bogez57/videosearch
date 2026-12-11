@@ -2256,22 +2256,57 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_SetNextTextAlignment(UI_TextAlign_Center);
                            UI_Label(Str8Lit(">"));
                         }
+                        // On the reel, it goes on across the hits as the
+                        // reel's line does: its times are the reel's, from
+                        // the first hit's start.
+                        B32 jog_reel = (app_state->play_reel && reel_idx >= 0 && reel_count >= 2);
                         if (UI_Pressed(jog_signal)) {
                            if (app_state->play_shuttle != 0) {
                               _FR_Shuttle(app_state, 0);
                            }
                            app_state->play_jog_x = UI_Mouse().x;
                            app_state->play_jog_s = VID_Position(video);
+                           if (jog_reel) {
+                              SRCH_Hit* hit = &app_state->results.v[reel_idx];
+                              app_state->play_jog_s = Clamp(0.0, VID_Position(video) - hit->start_s, hit->end_s - hit->start_s);
+                              for (S64 i = 0; i < reel_idx; i += 1) {
+                                 if (_FR_ReelHas(app_state, (U64)i)) {
+                                    app_state->play_jog_s += app_state->results.v[i].end_s - app_state->results.v[i].start_s;
+                                 }
+                              }
+                           }
                            app_state->play_jog_frames = 0;
-                           app_state->play_to_end = 0;
+                           app_state->play_to_end = jog_reel;
                         }
                         if (UI_Dragging(jog_signal)) {
                            S64 frames = (S64)floor((UI_Mouse().x - app_state->play_jog_x) / frame_px + 0.5f);
                            if (frames != app_state->play_jog_frames) {
                               app_state->play_jog_frames = frames;
-                              F64 to_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, Max(duration_s, 0.0));
-                              VID_Scrub(video, to_s);
-                              app_state->play_scrub_s = to_s;
+                              if (jog_reel) {
+                                 F64 left_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, reel_s);
+                                 S64 to_idx = -1;
+                                 F64 to_s = 0;
+                                 for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
+                                    if (!_FR_ReelHas(app_state, i)) continue;
+                                    SRCH_Hit* hit = &app_state->results.v[i];
+                                    to_idx = (S64)i;
+                                    to_s = hit->start_s + Min(left_s, hit->end_s - hit->start_s);
+                                    if (left_s < hit->end_s - hit->start_s) break;
+                                    left_s -= hit->end_s - hit->start_s;
+                                 }
+                                 if (to_idx != reel_idx) {
+                                    app_state->play_reel_go = (U64)to_idx + 1;
+                                    app_state->play_reel_go_s = to_s;
+                                    app_state->play_reel_go_play = 0;
+                                 } else {
+                                    VID_Scrub(video, to_s);
+                                    app_state->play_scrub_s = to_s;
+                                 }
+                              } else {
+                                 F64 to_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, Max(duration_s, 0.0));
+                                 VID_Scrub(video, to_s);
+                                 app_state->play_scrub_s = to_s;
+                              }
                            }
                         }
                      }
