@@ -66,7 +66,14 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   wanted; `_FR_ReelIdx`, `_FR_ReelOpen`). With a pick folder open in the
   list, its picks that have two ends, in their order (up to
   `_FR_REEL_CAP`; the open one told by `play_pick`, so trimming it keeps
-  it); else the search's first `_FR_REEL_HITS` hits that are clips. A
+  it); else a page of `_FR_REEL_HITS` (50) of the search's hits that are
+  clips: the page the open clip is among, by the hit it was opened from,
+  or the first. The reel's title says which hits ("hits 51 to 100 of
+  230") and has "< 50 before" and "50 after >" to open the last clip of
+  the page before or the first of the page after; played into the
+  page's end, or Page Down and Page Up past either end, it goes on into
+  the next page (`_FR_OpenResult`, at the next frame's start by
+  `play_result_go`). A
   double click on a pick folder opens its first pick, stopped. A new
   search opens its first hit, stopped, with what is typed still going to the
   search bar (`play_auto`: until a row is clicked, the next search opens

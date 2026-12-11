@@ -354,14 +354,18 @@ _FR_Shuttle(App_State* app_state, F64 shuttle) {
 }
 
 // The reel: clips played and scrubbed as if they were one video. With a
-// pick folder open in the list, its picks, in their order; else the
-// search's first hits that are clips, in the order they were found.
+// pick folder open in the list, its picks, in their order; else a page of
+// the search's hits that are clips, in the order they were found: the
+// _FR_REEL_HITS the open clip is among, or the first.
 #define _FR_REEL_CAP 200
-#define _FR_REEL_HITS 30
+#define _FR_REEL_HITS 50
 
 typedef struct _FR_Reel _FR_Reel;
 struct _FR_Reel {
    B32      of_picks;
+   U64      first;  // of hits: the page's first in the results,
+   S64      before; // the last clip of the page before, -1 none,
+   S64      after;  // and the first of the page after
    U64      count;
    SRCH_Hit v[_FR_REEL_CAP];
    String8  paths[_FR_REEL_CAP];
@@ -389,7 +393,22 @@ _FR_ReelGet(App_State* app_state, Arena* arena) {
       }
    } else if (app_state->results_library_gen == app_state->library->generation) {
       SRCH_Results* results = &app_state->results;
-      for (U64 i = 0; i < Min(results->count, _FR_REEL_HITS); i += 1) {
+      for (U64 i = 0; app_state->play_video != 0 && i < results->count; i += 1) {
+         if (results->v[i].start_s == app_state->play_from.start_s && results->v[i].end_s == app_state->play_from.end_s &&
+             Str8Match(app_state->library->videos[results->v[i].video_idx].path, app_state->play_path, 0)) {
+            reel->first = (i / _FR_REEL_HITS) * _FR_REEL_HITS;
+            break;
+         }
+      }
+      reel->before = -1;
+      reel->after = -1;
+      for (U64 i = reel->first; i > 0 && reel->before < 0; i -= 1) {
+         reel->before = (results->v[i - 1].end_s > results->v[i - 1].start_s) ? (S64)(i - 1) : -1;
+      }
+      for (U64 i = reel->first + _FR_REEL_HITS; i < results->count && reel->after < 0; i += 1) {
+         reel->after = (results->v[i].end_s > results->v[i].start_s) ? (S64)i : -1;
+      }
+      for (U64 i = reel->first; i < Min(results->count, reel->first + _FR_REEL_HITS); i += 1) {
          if (results->v[i].end_s > results->v[i].start_s) {
             reel->v[reel->count] = results->v[i];
             reel->paths[reel->count] = app_state->library->videos[results->v[i].video_idx].path;
@@ -445,6 +464,23 @@ _FR_ReelOpen(App_State* app_state, U64 idx, F64 time_s, F64 shuttle) {
    ScratchEnd(scratch);
 }
 
+// Opens the search's idx'th hit, as the reel opens one of its own: for
+// going on into the page of the reel before or after.
+internal void
+_FR_OpenResult(App_State* app_state, U64 idx, F64 shuttle) {
+   if (idx < app_state->results.count) {
+      SRCH_Hit hit = app_state->results.v[idx];
+      String8  path = app_state->library->videos[hit.video_idx].path;
+      B32      search_focused = app_state->search_focused;
+      _FR_PlayClip(app_state, path, &hit, PCK_Find(app_state->picks, path, hit.start_s, hit.end_s));
+      app_state->search_focused = search_focused;
+      app_state->list_show_open = 1;
+      if (app_state->play_video != 0) {
+         _FR_Shuttle(app_state, shuttle);
+      }
+   }
+}
+
 // Once a frame: the frame that is due into the player's texture, and the
 // clip stopped at its end - once: played again, it goes on past it. Looping,
 // a clip played into its end starts again instead.
@@ -455,6 +491,12 @@ _FR_UpdatePlaying(App_State* app_state) {
       U64 idx = app_state->play_reel_go - 1;
       app_state->play_reel_go = 0;
       _FR_ReelOpen(app_state, idx, app_state->play_reel_go_s, app_state->play_reel_go_play);
+      app_state->play_reel_go_play = 0;
+   }
+   if (app_state->play_result_go != 0) {
+      U64 idx = app_state->play_result_go - 1;
+      app_state->play_result_go = 0;
+      _FR_OpenResult(app_state, idx, app_state->play_reel_go_play);
       app_state->play_reel_go_play = 0;
    }
    VID_Video* video = app_state->play_video;
@@ -474,9 +516,14 @@ _FR_UpdatePlaying(App_State* app_state) {
          S64       reel_idx = app_state->play_reel ? _FR_ReelIdx(app_state, reel) : -1;
          B32       on = (reel_idx >= 0 && (U64)reel_idx + 1 < reel->count);
          F64       next_s = on ? reel->v[reel_idx + 1].start_s : 0;
+         S64       after = (reel_idx >= 0 && (U64)reel_idx + 1 == reel->count) ? reel->after : -1; // into the next page
          ScratchEnd(scratch);
          if (on) {
             _FR_ReelOpen(app_state, (U64)reel_idx + 1, next_s, Max(app_state->play_shuttle, 1.0));
+            return;
+         }
+         if (after >= 0) {
+            _FR_OpenResult(app_state, (U64)after, Max(app_state->play_shuttle, 1.0));
             return;
          }
          _FR_Shuttle(app_state, 0);
@@ -753,12 +800,18 @@ _FR_Input(App_State* app_state) {
          _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
          S64       from = _FR_ReelIdx(app_state, reel);
          S64       to = from + reel_step;
+         S64       page_to = (from < 0) ? -1 : (to < 0) ? reel->before : (to >= (S64)reel->count) ? reel->after : -1;
          if (from >= 0 && to >= 0 && to < (S64)reel->count) {
             app_state->play_reel_go = (U64)to + 1;
             app_state->play_reel_go_s = reel->v[to].start_s;
             app_state->play_reel_go_play = Max(app_state->play_shuttle, 0.0);
          }
          ScratchEnd(scratch);
+         // Past either end of the page: into the one before or after.
+         if (page_to >= 0) {
+            app_state->play_result_go = (U64)page_to + 1;
+            app_state->play_reel_go_play = Max(app_state->play_shuttle, 0.0);
+         }
       }
       // Home and End: the clip's start and end, or the video's without one.
       B32 has_clip = (clip->end_s > clip->start_s);
@@ -2673,7 +2726,26 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         UI_Label(reel->of_picks ? PushStr8F(scratch.arena, "%S: %llu picks, back to back",
                                                             Str8(app_state->picks_folder, app_state->picks_folder_size),
                                                             (unsigned long long)reel_count)
-                                                : PushStr8F(scratch.arena, "the first %llu hits, back to back", (unsigned long long)reel_count));
+                                                : PushStr8F(scratch.arena, "hits %llu to %llu of %llu, back to back",
+                                                            (unsigned long long)reel->first + 1,
+                                                            (unsigned long long)Min(reel->first + _FR_REEL_HITS, results->count),
+                                                            (unsigned long long)results->count));
+                        // The pages before and after, when there are.
+                        S64 page_to = -1;
+                        for (U64 b = 0; b < 2; b += 1) {
+                           S64 to = (b == 0) ? reel->before : reel->after;
+                           if (!reel->of_picks && to >= 0) {
+                              if (_FR_Button(PushStr8F(scratch.arena, (b == 0) ? "< %d before" : "%d after >", _FR_REEL_HITS),
+                                             (F32)(S32)(84.0f * ui), title_h - 2.0f, "###reel page %llu", (unsigned long long)b)) {
+                                 page_to = to;
+                              }
+                              UI_Spacer(UI_Px(8.0f * ui, 1));
+                           }
+                        }
+                        if (page_to >= 0) {
+                           app_state->play_result_go = (U64)page_to + 1;
+                           app_state->play_reel_go_play = 0;
+                        }
                         UI_SetNextPrefWidth(UI_TextDim(1, 1));
                         UI_SetNextColorTag(Str8Lit("dim"));
                         UI_Label(_FR_Clock(scratch.arena, reel_s));

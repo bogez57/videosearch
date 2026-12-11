@@ -183,8 +183,9 @@ videos and the models are.
   ms. Stage 4, the graphics card's decoder in the player, is in and not
   yet measured.
 - The reel (type-checked, tried by J in parts): a search
-  opens its first hit, stopped, and the player has a line with the first
-  30 hits back to back, to scrub and play across as one video
+  opens its first hit, stopped, and the player has a line with a page of
+  50 hits back to back (the page the open hit is in; buttons and Page
+  Up/Down go on to the pages before and after: type-checked, not yet tried), to scrub and play across as one video
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
   hit. And several sections of one video: N or the + beside Pick starts
   another from where it is (`_FR_NewSection`), the video's picks are

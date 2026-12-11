@@ -164,6 +164,7 @@ struct App_State {
    U64        play_reel_go;     // a hit of the reel to open at the next frame's start: which of the results, plus one. 0: none
    F64        play_reel_go_s;   // and where in its video
    F64        play_reel_go_play; // and the shuttle to play it at. 0: stopped
+   U64        play_result_go;   // or one of the results, plus one, off the reel's page: into the page before or after
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. FR_Notice copies it into notice_text.
