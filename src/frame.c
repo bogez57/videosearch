@@ -1059,6 +1059,9 @@ _FR_BeginUI(App_State* app_state, UI_EventList* ui_events, Vec2F32 window_dim) {
        {"search", UI_ColorSlot_Border, {{0.35f, 0.45f, 0.65f, 1.00f}}},
        {"row", UI_ColorSlot_Background, UI_TRANSPARENT},                       // a list's row: the panel shows through
        {"row hot", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.07f}}},   // under the mouse
+       {"picks panel", UI_ColorSlot_Background, {{0.10f, 0.135f, 0.115f, 1.00f}}}, // the list, while it is a pick folder
+       {"picks title", UI_ColorSlot_Background, {{0.17f, 0.33f, 0.22f, 1.00f}}},   // over a pick folder
+       {"results title", UI_ColorSlot_Background, {{0.17f, 0.24f, 0.40f, 1.00f}}}, // over the hits
        {"edge", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.08f}}},      // between two columns
        {"edge hot", UI_ColorSlot_Background, {{0.35f, 0.55f, 0.95f, 0.60f}}},  // one to drag, under the mouse
        {"dim", UI_ColorSlot_Text, {{0.84f, 0.86f, 0.90f, 0.55f}}},             // hints, folders, times
@@ -1594,15 +1597,21 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             }
          }
 
+         // What the list shows: the Folders panel, a pick folder - on a
+         // background of its own, under a green title - or the hits, under a
+         // blue one.
+         folders_shown = (app_state->play_video == 0 && (app_state->folders_open || library->folders.node_count == 0));
+         picks_shown = (!folders_shown && app_state->picks_open && open >= 0);
+         F32 list_title_h = (F32)(S32)(30.0f * ui);
          UI_SetNextPrefWidth(UI_Px(list_w, 1));
          UI_SetNextPrefHeight(UI_Px(rows_h, 1));
          UI_SetNextChildLayoutAxis(Axis2_Y);
-         UI_Box* list_column = UI_BuildBoxFromStringf(UI_BoxFlag_Clip, "###list column");
+         UI_SetNextColorTag(picks_shown ? Str8Lit("picks panel") : Str8Lit("panel"));
+         UI_Box* list_column = UI_BuildBoxFromStringf(UI_BoxFlag_Clip | UI_BoxFlag_DrawBackground, "###list column");
          UI_Parent(list_column) {
             //- bgz: the Folders panel, in the list's place: the folders searched,
             // each with how many videos it has and a way to take it out, and a
             // button that asks Windows for one to add.
-            folders_shown = (app_state->play_video == 0 && (app_state->folders_open || library->folders.node_count == 0));
             if (folders_shown) {
                F32     line_h = (F32)(S32)(40.0f * ui);
                F32     button_h = (F32)(S32)(30.0f * ui);
@@ -1692,7 +1701,6 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             // hits' place: its clips in the order they go into its timeline,
             // each with ways to move it and take it out. A click on a clip
             // plays it, where I and O change where it starts and ends.
-            picks_shown = (!folders_shown && app_state->picks_open && open >= 0);
             if (picks_shown) {
                // The folder's name and how much is in it, over its buttons.
                F64 folder_s = 0;
@@ -1700,16 +1708,23 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   folder_s += Max(picks->v[rows[r]].end_s - picks->v[rows[r]].start_s, 0.0);
                }
                UI_SetNextPrefWidth(UI_Px(list_w, 1));
-               UI_SetNextPrefHeight(UI_Px(line_h * 2.0f + pad * 0.5f, 1));
+               UI_SetNextPrefHeight(UI_Px(list_title_h + button_h + pad, 1));
                UI_SetNextChildLayoutAxis(Axis2_Y);
                UI_Box* head_box = UI_BuildBoxFromStringf(0, "###picks head box");
                UI_Parent(head_box) {
                   UI_SetNextChildLayoutAxis(Axis2_X);
                   UI_SetNextPrefWidth(UI_Pct(1, 0));
-                  UI_SetNextPrefHeight(UI_Px(line_h, 1));
-                  UI_Box* title = UI_BuildBoxFromStringf(0, "###picks title");
+                  UI_SetNextPrefHeight(UI_Px(list_title_h, 1));
+                  UI_SetNextColorTag(Str8Lit("picks title"));
+                  UI_Box* title = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip, "###picks title");
                   UI_Parent(title) UI_PrefHeight(UI_Pct(1, 1)) {
-                     UI_Spacer(UI_Px(pad, 1));
+                     UI_Spacer(UI_Px(pad * 0.5f, 1));
+                     UI_SetNextFont(UI_IconFont());
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_Label(UI_IconStringFromKind(UI_IconKind_FolderOpen));
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_SetNextFontSize(FR_UIFontSize((F32)(S32)(12.0f * ui)));
+                     UI_Label(Str8Lit(" PICK FOLDER  "));
                      UI_SetNextPrefWidth(UI_Pct(1, 0));
                      UI_SetNextColorTag(Str8Lit("video"));
                      UI_Label((folder.size != 0) ? folder : Str8Lit("(no search)"));
@@ -1718,6 +1733,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      UI_Label(PushStr8F(scratch.arena, "%llu clips, %S", (unsigned long long)row_count, _FR_Clock(scratch.arena, folder_s)));
                      UI_Spacer(UI_Px(pad, 1));
                   }
+                  UI_Spacer(UI_Px(pad * 0.5f, 1));
                   UI_SetNextChildLayoutAxis(Axis2_X);
                   UI_SetNextPrefWidth(UI_Pct(1, 0));
                   UI_SetNextPrefHeight(UI_Px(button_h, 1));
@@ -1739,7 +1755,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   }
                }
 
-               F32                picks_h = Max(rows_h - (line_h * 2.0f + pad * 0.5f), 0);
+               F32                picks_h = Max(rows_h - (list_title_h + button_h + pad), 0);
                UI_ScrollRowsFlags scroll_flags = UI_ScrollRowsFlag_RowClicks;
                UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->picks_scroll, V2F32(list_w, picks_h), (S64)row_count,
                                                                   row_h, 0, scroll_flags, "###picks");
@@ -1846,7 +1862,28 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             //- bgz: the hits
             if (!folders_shown && !picks_shown) {
                UI_ScrollRowsFlags scroll_flags = UI_ScrollRowsFlag_RowClicks;
-               UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->results_scroll, V2F32(list_w, rows_h),
+               UI_SetNextPrefWidth(UI_Px(list_w, 1));
+               UI_SetNextPrefHeight(UI_Px(list_title_h, 1));
+               UI_SetNextChildLayoutAxis(Axis2_X);
+               UI_SetNextColorTag(Str8Lit("results title"));
+               UI_Box* title = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip, "###results title");
+               UI_Parent(title) UI_PrefHeight(UI_Pct(1, 1)) {
+                  UI_Spacer(UI_Px(pad * 0.5f, 1));
+                  UI_SetNextFont(UI_IconFont());
+                  UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                  UI_Label(Str8Lit("N"));
+                  UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                  UI_SetNextFontSize(FR_UIFontSize((F32)(S32)(12.0f * ui)));
+                  UI_Label(app_state->results_kept ? Str8Lit(" RESULTS, AS PICKED FROM  ") : Str8Lit(" SEARCH RESULTS  "));
+                  UI_SetNextPrefWidth(UI_Pct(1, 0));
+                  UI_SetNextColorTag(Str8Lit("video"));
+                  UI_Label(app_state->results_query);
+                  UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                  UI_SetNextColorTag(Str8Lit("dim"));
+                  UI_Label(PushStr8F(scratch.arena, "%llu hits", (unsigned long long)results->count));
+                  UI_Spacer(UI_Px(pad * 0.5f, 1));
+               }
+               UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->results_scroll, V2F32(list_w, Max(rows_h - list_title_h, 0)),
                                                                   (S64)results->count, row_h, 0, scroll_flags, "###hits");
                // The open clip's row, scrolled to once it was chosen on the
                // player's lines: the hit it is, or else one it overlaps.

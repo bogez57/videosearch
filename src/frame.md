@@ -179,6 +179,11 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   where it is, Up, Down (among the folder's; not while a clip is open)
   and Remove, a click playing one. What is done to them is done after
   both lists are built.
+- What the list shows is told by a title over it: the hits under a blue
+  one ("SEARCH RESULTS", or "RESULTS, AS PICKED FROM" when they are kept
+  ones, the query and how many), a pick folder under a green one ("PICK
+  FOLDER", its name and size) on a greener background of its own
+  (`picks panel`, `picks title`, `results title`).
 - However wide the columns, every row fits: a hit's or a pick's
   name is over its times, both cut short to fit. Under 760 pixels (by the
   UI's scale) the player's buttons leave out the video's length and the
