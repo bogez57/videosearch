@@ -42,6 +42,7 @@ struct _VID_Frame {
    U8* pixels; // the video's size, RGBA: on the video's arena
    F64 time_s;
    B32 preview; // from before the time sought (VID_Scrub): shown until the frame asked for is there
+   U64 decoded_before; // frames the decoder gave since the seek, up to this one
 };
 
 // How much sound waits, at most, and how much the decode thread keeps
@@ -71,6 +72,7 @@ struct VID_Video {
    F64        seek_time_s;
    B32        seek_preview; // the seek is VID_Scrub's
    B32        at_end; // the decoder has no more frames, since the last seek
+   VID_DecoderStats decoder_stats; // as of the last frame queued
 
    // Sound, if has_sound. The ring holds ring_count frames of it (a left
    // and a right F32 each) from ring_first on, around the end and back to
@@ -96,6 +98,22 @@ struct VID_Video {
    B32 need_frame;  // show the next frame decoded, whatever its time: the first, and after a seek
    B32 ended;       // stopped at its end: playing starts it over
    F64 speed;       // 1: by its sound. Else by the computer's clock, that much faster, and not heard (VID_SetSpeed)
+
+   //- bgz: for the log's lines (VID_Update)
+   U64 seek_asked_us; // when the seek on its way was asked for. 0: none
+   U64 stat_seeks_asked;
+   U64 stat_seeks_shown;
+   F64 stat_seek_ms;
+   F64 stat_seek_ms_worst;
+   F64 stat_seek_decoded;
+   U64 stat_shown;
+   U64 stat_passed;
+   U64 stat_starved;
+   U64 stat_upload_us;
+   F64 stat_longest_s;
+   U64 stat_seek_line_us;
+   U64 stat_play_line_us;
+   VID_DecoderStats stat_decoder; // the decoder's as of the last "Playing" line
 
    B32        has_sound;
    AUD_Voice* voice;        // how the ring gets to the speakers. 0: no sound
@@ -163,6 +181,7 @@ _VID_DecodeThread(void* p) {
    U64 serial = 0;       // the seek this thread is on
    F64 skip_before = 0;  // frames and sound from before this are thrown away
    B32 want_preview = 0; // but the first frame decoded after the seek is shown meanwhile
+   U64 decoded_since_seek = 0;
 
    for (;;) {
       //- bgz: wait until there is something to do, and choose what
@@ -215,6 +234,7 @@ _VID_DecodeThread(void* p) {
       if (do_seek) {
          VID_DecoderSeek(video->decoder, seek_time_s);
          skip_before = seek_time_s;
+         decoded_since_seek = 0;
       }
 
       if (do_sound) {
@@ -266,6 +286,7 @@ _VID_DecodeThread(void* p) {
          B32 got_frame = VID_DecoderNextFrameIfFrom(video->decoder, want_preview ? -1.0 : from_s, pixels, &time_s, &skipped);
          B32 is_preview = (got_frame && want_preview && time_s < from_s);
          want_preview = 0;
+         decoded_since_seek += (got_frame != 0);
          if (got_frame && skipped) {
             continue;
          }
@@ -279,6 +300,8 @@ _VID_DecodeThread(void* p) {
                // the one written to.
                video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].time_s = time_s;
                video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].preview = is_preview;
+               video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].decoded_before = decoded_since_seek;
+               VID_DecoderGetStats(video->decoder, &video->decoder_stats);
                video->queue_count += 1;
             } else {
                video->at_end = 1;
@@ -295,7 +318,9 @@ VID_Open(String8 path) {
 
    Arena*          arena = ArenaAlloc();
    VID_DecoderInfo info = {0};
+   U64             open_began_us = NowTimeUS();
    VID_Decoder*    decoder = VID_DecoderOpen(arena, path, VID_MAX_DIM, AUD_SAMPLE_RATE, &info);
+   F64             open_ms = (F64)(NowTimeUS() - open_began_us) / 1000.0;
    if (decoder != 0 && (info.size.x <= 0 || info.size.y <= 0)) {
       LogUserErrorF("%S has no picture to show\n", path);
       VID_DecoderClose(decoder);
@@ -343,8 +368,8 @@ VID_Open(String8 path) {
 
       video->thread = ThreadLaunch(_VID_DecodeThread, video);
 
-      LogInfoF("Video %S: %d x %d, %.1f s, %.2f frames a second, %s\n", path, info.size.x, info.size.y, info.duration_s,
-               info.frames_per_second, video->has_sound ? "with sound" : "no sound");
+      LogInfoF("Video %S: %d x %d, %.1f s, %.2f frames a second, %s, opened in %.0f ms\n", path, info.size.x, info.size.y,
+               info.duration_s, info.frames_per_second, video->has_sound ? "with sound" : "no sound", open_ms);
       result = video;
    }
 
@@ -451,6 +476,8 @@ _VID_SeekTo(VID_Video* video, F64 time_s, B32 preview) {
    video->position_s = time_s;
    video->need_frame = 1;
    video->ended = 0;
+   video->seek_asked_us = NowTimeUS();
+   video->stat_seeks_asked += 1;
 }
 
 internal void
@@ -484,6 +511,7 @@ VID_Update(VID_Video* video) {
    U64 now_us = NowTimeUS();
    F64 dt_s = (video->updated_us != 0) ? (F64)(now_us - video->updated_us) / 1000000.0 : 0;
    video->updated_us = now_us;
+   video->stat_longest_s = Max(video->stat_longest_s, dt_s);
    // A long gap - the window dragged, the program held up - is not played
    // through at once.
    dt_s = Min(dt_s, 0.1);
@@ -531,7 +559,11 @@ VID_Update(VID_Video* video) {
 
    // The latest frame whose time has come. Ones before it were due and are
    // passed over.
+   if (video->playing && !video->need_frame && video->queue_count == 0 && !video->at_end) {
+      video->stat_starved += 1;
+   }
    U8* due = 0;
+   U64 taken = 0;
    while (video->queue_count != 0) {
       _VID_Frame* frame = &video->queue[video->queue_first];
       if (video->need_frame && frame->preview) {
@@ -551,17 +583,30 @@ VID_Update(VID_Video* video) {
       due = frame->pixels;
       if (video->need_frame && !frame->preview) {
          video->need_frame = 0;
+         if (video->seek_asked_us != 0) {
+            F64 ms = (F64)(now_us - video->seek_asked_us) / 1000.0;
+            video->stat_seeks_shown += 1;
+            video->stat_seek_ms += ms;
+            video->stat_seek_ms_worst = Max(video->stat_seek_ms_worst, ms);
+            video->stat_seek_decoded += (F64)frame->decoded_before;
+            video->seek_asked_us = 0;
+         }
          // From the frame there is: a seek lands on a frame, not between
          // two. Or from what is heard, which has reached it.
          video->position_s = by_sound ? Max(heard_s, frame->time_s) : Max(video->position_s, frame->time_s);
       }
       video->queue_first = (video->queue_first + 1) % _VID_QUEUE_CAP;
       video->queue_count -= 1;
+      taken += 1;
    }
    if (due != 0) {
       // Before the mutex is let go: the place is free for the decode thread
       // to write over as soon as it is.
+      U64 upload_began_us = NowTimeUS();
       Core_R_FillTex2DRegion(video->texture, R2S32(V2S32(0, 0), video->info.size), due);
+      video->stat_upload_us += NowTimeUS() - upload_began_us;
+      video->stat_shown += 1;
+      video->stat_passed += taken - 1;
    }
 
    // Sound plays while the video does, once the picture it goes with is
@@ -586,8 +631,43 @@ VID_Update(VID_Video* video) {
       }
    }
 
+   VID_DecoderStats decoder_stats = video->decoder_stats;
    MutexDrop(video->mutex);
    if (due != 0 || let_go) {
       CondVarBroadcast(video->wake_decode);
+   }
+
+   // The log's lines: what the seeks since the last one cost, at most twice
+   // a second, and how playing went, every five seconds of it.
+   if (video->stat_seeks_shown != 0 && now_us - video->stat_seek_line_us >= 500000) {
+      F64 shown = (F64)video->stat_seeks_shown;
+      LogInfoF("Seeks: %llu asked, %llu shown, %.0f ms to the picture, %.0f at worst, %.0f frames decoded for each\n",
+               (unsigned long long)video->stat_seeks_asked, (unsigned long long)video->stat_seeks_shown,
+               video->stat_seek_ms / shown, video->stat_seek_ms_worst, video->stat_seek_decoded / shown);
+      video->stat_seeks_asked = 0;
+      video->stat_seeks_shown = 0;
+      video->stat_seek_ms = 0;
+      video->stat_seek_ms_worst = 0;
+      video->stat_seek_decoded = 0;
+      video->stat_seek_line_us = now_us;
+   }
+   if (video->stat_shown != 0 && now_us - video->stat_play_line_us >= 5000000) {
+      U64 decoded = decoder_stats.decoded - video->stat_decoder.decoded;
+      U64 converted = decoder_stats.converted - video->stat_decoder.converted;
+      LogInfoF("Playing: %llu frames shown, %llu passed over, %llu times none was ready, decoding %.1f ms a frame, "
+               "into pixels %.1f ms, into the texture %.1f ms, %s, the program's longest frame %.0f ms\n",
+               (unsigned long long)video->stat_shown, (unsigned long long)video->stat_passed,
+               (unsigned long long)video->stat_starved,
+               (F64)(decoder_stats.decode_us - video->stat_decoder.decode_us) / 1000.0 / (F64)Max(decoded, 1),
+               (F64)(decoder_stats.convert_us - video->stat_decoder.convert_us) / 1000.0 / (F64)Max(converted, 1),
+               (F64)video->stat_upload_us / 1000.0 / (F64)video->stat_shown,
+               decoder_stats.on_card ? "on the card" : "on the processor", video->stat_longest_s * 1000.0);
+      video->stat_decoder = decoder_stats;
+      video->stat_shown = 0;
+      video->stat_passed = 0;
+      video->stat_starved = 0;
+      video->stat_upload_us = 0;
+      video->stat_longest_s = 0;
+      video->stat_play_line_us = now_us;
    }
 }

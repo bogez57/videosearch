@@ -23,6 +23,16 @@ up to, if no other seek comes first. After any seek the frames from before
 the time are no longer made into pixels (`VID_DecoderNextFrameIfFrom`, one
 frame a call so that a new seek is seen between two).
 
+Where the time goes is in the log (`VID_Update`, from the decoder's
+`VID_DecoderGetStats`): "Video ...: opened in N ms"; "Seeks: ..." at most
+twice a second, with how long from a seek being asked for to its frame
+being in the texture and how many frames the decoder gave on the way;
+and "Playing: ..." every five seconds of it, with the frames shown and
+passed over, how often none was ready, the milliseconds a frame for
+decoding, making into pixels and sending to the texture, whether the
+card decodes, and the longest gap between two of the program's frames.
+`Claude outputs/playback_speed_plan.md` says what they are for.
+
 ## Used by
 
 - `src/indexer`: `VID_DecoderOpenOnCard` (or `VID_DecoderOpen` with

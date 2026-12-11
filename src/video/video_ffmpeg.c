@@ -92,6 +92,7 @@ struct VID_Decoder {
    F64     frame_s;      // how long a frame lasts, if the file says. Else 0
    F64     last_time_s;  // of the last frame given out
    B32     is_draining;  // the file's packets are all read: the codec is giving up what it holds
+   VID_DecoderStats stats;
 
    // Since the last seek: how many frames came out, and whether it was to
    // the very start. A seek that lands past a file's last keyframe before
@@ -552,6 +553,7 @@ VID_DecoderOpenOnCard(Arena* arena, String8 path, S32 max_dim, S32 sound_rate, V
 internal B32
 _VID_DecodeFrame(VID_Decoder* decoder, F64* time_s_out) {
    B32 result = 0;
+   U64 began_us = NowTimeUS();
 
    // The codec is asked for a frame. When it wants more of the file first,
    // it is fed the next packet of the video stream and asked again - several
@@ -610,8 +612,10 @@ _VID_DecodeFrame(VID_Decoder* decoder, F64* time_s_out) {
       time_s = Max(time_s, 0.0);
       decoder->last_time_s = time_s;
       *time_s_out = time_s;
+      decoder->stats.decoded += 1;
    }
 
+   decoder->stats.decode_us += NowTimeUS() - began_us;
    return result;
 }
 
@@ -621,6 +625,8 @@ internal B32
 _VID_ConvertFrame(VID_Decoder* decoder, U8* pixels) {
    B32      result = 1;
    AVFrame* frame = decoder->frame;
+   U64      began_us = NowTimeUS();
+   decoder->stats.on_card = (frame->format == AV_PIX_FMT_D3D11);
 
    // A frame on the card is brought back to memory first, in the form the
    // card has it.
@@ -650,7 +656,14 @@ _VID_ConvertFrame(VID_Decoder* decoder, U8* pixels) {
       }
    }
    av_frame_unref(decoder->frame);
+   decoder->stats.convert_us += NowTimeUS() - began_us;
+   decoder->stats.converted += 1;
    return result;
+}
+
+internal void
+VID_DecoderGetStats(VID_Decoder* decoder, VID_DecoderStats* stats_out) {
+   *stats_out = decoder->stats;
 }
 
 internal B32

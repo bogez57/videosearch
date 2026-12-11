@@ -55,6 +55,20 @@ internal B32 VID_DecoderNextFrameFrom(VID_Decoder* decoder, F64 from_s, U8* pixe
 // frame a call, for a caller that may be told to stop between two.
 internal B32 VID_DecoderNextFrameIfFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out, B32* skipped_out);
 
+// What the decoder has done since it was opened, for the log: the time
+// spent decoding and the time spent making frames into pixels, in
+// microseconds, how many frames of each, and whether the last frame made
+// into pixels was decoded by the graphics card.
+typedef struct VID_DecoderStats VID_DecoderStats;
+struct VID_DecoderStats {
+   U64 decode_us;
+   U64 convert_us;
+   U64 decoded;
+   U64 converted;
+   B32 on_card;
+};
+internal void VID_DecoderGetStats(VID_Decoder* decoder, VID_DecoderStats* stats_out);
+
 // Decodes the next of the video's sound into samples: up to frame_cap
 // frames, each a left and a right F32. Returns how many, and time_s_out gets
 // when the first of them is heard, on the same clock as the frames' times. 0
