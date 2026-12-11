@@ -48,6 +48,19 @@ results and what they were found for (`results_arena`, `results_query`,
   frame still draws the picture). The two lines and the buttons are on a
   bar of their own colour (`###player bar`). `_fr_button_on` makes the
   next `_FR_Button` lit, `_fr_button_icon` gives it a picture.
+- The search bar's text (`query`, `query_cursor`, `query_mark`: bytes,
+  never inside a character): typing goes in at the cursor, in place of
+  what is selected (`_FR_QueryReplace`); Left, Right, Home and End move
+  it, with Shift selecting and Ctrl a word at a time (`_FR_QueryStep`);
+  Backspace and Delete, with Ctrl a word; Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V
+  (`Core_WM_GetClipboardText`, on one line). The mouse: a press puts the
+  cursor at the nearest place between two characters, with Shift
+  selecting to there, a drag selects, a double click selects the word.
+  The caret blinks while the bar is where the user is (`search_focused`:
+  set by a click on it or by typing, and from the start; cleared by
+  playing a clip, a click on the picture, or a tab). Typing goes to it
+  either way while no clip is open. Text longer than the bar is not
+  scrolled.
 - The tabs beside the search bar: Results, Picks and Folders, the one
   the list is in lit; a click on another goes there (Folders closes the
   player), so does Esc back to Results.
@@ -63,7 +76,7 @@ results and what they were found for (`results_arena`, `results_query`,
   that is a pick is changed there too; Esc closes the player. The status
   line has where it is to the frame (`_FR_Timecode`). Backspace edits the
   search all the same, and a click on the search bar gives it the typing
-  until Esc: a changed search closes the player.
+  until Esc: the player stays open while the search is changed.
 - The picks (`src/picks`): each hit's row has a Pick button, which puts it
   among them or takes it out again. The Picks button beside the search bar
   shows them in the hits' place (`picks_open`), beside the player too, in their order, each with
@@ -86,11 +99,5 @@ results and what they were found for (`results_arena`, `results_query`,
 
 ## Not done yet
 
-- The search bar shows a blinking caret after the text while it is where
-  the user is (`search_focused`: set by a click on it or by typing, and from
-  the start; cleared by playing a hit or the Folders button). Typing goes to
-  it either way.
-- The search bar has no cursor to move, no selection and no paste: typing
-  adds at the end, Backspace takes off the last character.
 - Backwards is a jump back every tenth of a second, not smooth, and no
   sound is heard at any speed but 1.

@@ -65,6 +65,8 @@ struct App_State {
    // The search bar: what is typed, as UTF-8.
    U8  query[APP_QUERY_CAP];
    U64 query_size;
+   U64 query_cursor; // where what is typed goes, in bytes
+   U64 query_mark;   // the other end of what is selected: the cursor's place when nothing is
    U64 query_hash;       // of what was typed as of the last frame
    U64 query_changed_us; // when it last became something else
 

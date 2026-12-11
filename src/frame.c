@@ -334,6 +334,55 @@ _FR_Clock(Arena* arena, F64 seconds) {
    return PushStr8F(arena, "%llu:%02llu", (unsigned long long)(s / 60), (unsigned long long)(s % 60));
 }
 
+////////////////////////////////
+//~ bgz: the search bar's text
+//
+// query_cursor is where what is typed goes, query_mark the other end of
+// what is selected: the same place when nothing is. Both count bytes, and
+// are never inside a character: the bytes after a character's first are
+// 10xxxxxx in UTF-8.
+
+// The place one character, or one word, before or after at.
+internal U64
+_FR_QueryStep(App_State* app_state, U64 at, S32 dir, B32 word) {
+   U8* q = app_state->query;
+   U64 size = app_state->query_size;
+   if (dir < 0) {
+      while (word && at > 0 && q[at - 1] == ' ') at -= 1;
+      do {
+         if (at > 0) at -= 1;
+         while (at > 0 && (q[at] & 0xC0) == 0x80) at -= 1;
+      } while (word && at > 0 && q[at - 1] != ' ');
+   } else {
+      while (word && at < size && q[at] == ' ') at += 1;
+      do {
+         if (at < size) at += 1;
+         while (at < size && (q[at] & 0xC0) == 0x80) at += 1;
+      } while (word && at < size && q[at] != ' ');
+   }
+   return at;
+}
+
+// Puts text in place of what is selected - or, with nothing selected, in at
+// the cursor - and the cursor after it. As much of it as there is room for.
+internal void
+_FR_QueryReplace(App_State* app_state, String8 text) {
+   U64 lo = Min(app_state->query_cursor, app_state->query_mark);
+   U64 hi = Max(app_state->query_cursor, app_state->query_mark);
+   U64 room = APP_QUERY_CAP - (app_state->query_size - (hi - lo));
+   if (text.size > room) {
+      text.size = room;
+      while (text.size > 0 && (text.str[text.size] & 0xC0) == 0x80) text.size -= 1;
+   }
+   MemoryCopy(app_state->query + lo + text.size, app_state->query + hi, app_state->query_size - hi);
+   MemoryCopy(app_state->query + lo, text.str, text.size);
+   app_state->query_size = app_state->query_size - (hi - lo) + text.size;
+   app_state->query_cursor = lo + text.size;
+   app_state->query_mark = app_state->query_cursor;
+   app_state->search_focused = 1;
+   app_state->search_caret_us = NowTimeUS();
+}
+
 internal void
 _FR_Input(App_State* app_state) {
    WM_EventList* events = &app_state->events;
@@ -344,18 +393,87 @@ _FR_Input(App_State* app_state) {
    }
    B32           player_keys = (app_state->play_video != 0 && !app_state->search_focused);
 
-   // Backspace takes off a whole character: the bytes after its first are
-   // 10xxxxxx in UTF-8. While a clip plays too: it is no key of the
-   // player's. The search changed, the hits are shown again.
-   while (Core_WM_KeyPress(events, window, 0, WM_Key_Backspace) && app_state->query_size != 0) {
-      _FR_StopPlaying(app_state);
-      player_keys = 0;
-      app_state->search_focused = 1;
-      app_state->search_caret_us = NowTimeUS();
-      app_state->query_size -= 1;
-      while (app_state->query_size != 0 && (app_state->query[app_state->query_size] & 0xC0) == 0x80) {
-         app_state->query_size -= 1;
+   app_state->query_cursor = Min(app_state->query_cursor, app_state->query_size);
+   app_state->query_mark = Min(app_state->query_mark, app_state->query_size);
+
+   // The search bar's keys, with Shift to select and Ctrl a word at a time.
+   // Backspace always: it is no key of the player's, and the search bar
+   // has the keys after it. The rest not while the keys are the player's.
+   for (U32 m = 0; m < 4; m += 1) {
+      B32          shift = (m & 1) != 0;
+      B32          ctrl = (m & 2) != 0;
+      WM_Modifiers mods = (shift ? WM_Modifier_Shift : 0) | (ctrl ? WM_Modifier_Ctrl : 0);
+      while (Core_WM_KeyPress(events, window, mods, WM_Key_Backspace)) {
+         if (app_state->query_cursor == app_state->query_mark) {
+            app_state->query_mark = _FR_QueryStep(app_state, app_state->query_cursor, -1, ctrl);
+         }
+         _FR_QueryReplace(app_state, Str8Zero());
+         player_keys = 0;
       }
+      if (player_keys) {
+         continue;
+      }
+      while (Core_WM_KeyPress(events, window, mods, WM_Key_Delete)) {
+         if (app_state->query_cursor == app_state->query_mark) {
+            app_state->query_mark = _FR_QueryStep(app_state, app_state->query_cursor, 1, ctrl);
+         }
+         _FR_QueryReplace(app_state, Str8Zero());
+      }
+      // Left and Right with something selected and no Shift go to its end.
+      for (S32 dir = -1; dir <= 1; dir += 2) {
+         while (Core_WM_KeyPress(events, window, mods, (dir < 0) ? WM_Key_Left : WM_Key_Right)) {
+            U64 lo = Min(app_state->query_cursor, app_state->query_mark);
+            U64 hi = Max(app_state->query_cursor, app_state->query_mark);
+            app_state->query_cursor = (!shift && lo != hi) ? ((dir < 0) ? lo : hi)
+                                                           : _FR_QueryStep(app_state, app_state->query_cursor, dir, ctrl);
+            if (!shift) {
+               app_state->query_mark = app_state->query_cursor;
+            }
+            app_state->search_caret_us = NowTimeUS();
+         }
+      }
+      B32 home = Core_WM_KeyPress(events, window, mods, WM_Key_Home);
+      B32 end = Core_WM_KeyPress(events, window, mods, WM_Key_End);
+      if (home || end) {
+         app_state->query_cursor = end ? app_state->query_size : 0;
+         if (!shift) {
+            app_state->query_mark = app_state->query_cursor;
+         }
+         app_state->search_caret_us = NowTimeUS();
+      }
+   }
+   if (!player_keys) {
+      // Ctrl+A selects it all; Ctrl+C copies what is selected, Ctrl+X takes
+      // it out as well, Ctrl+V puts in what was copied, on one line.
+      Temp    scratch = ScratchBegin(0, 0);
+      U64     lo = Min(app_state->query_cursor, app_state->query_mark);
+      U64     hi = Max(app_state->query_cursor, app_state->query_mark);
+      String8 selected = Str8(app_state->query + lo, hi - lo);
+      if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_A)) {
+         app_state->query_mark = 0;
+         app_state->query_cursor = app_state->query_size;
+      }
+      if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_C) && selected.size != 0) {
+         Core_WM_SetClipboardText(selected);
+      }
+      if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_X) && selected.size != 0) {
+         Core_WM_SetClipboardText(selected);
+         _FR_QueryReplace(app_state, Str8Zero());
+      }
+      if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_V)) {
+         String8 pasted = PushStr8Copy(scratch.arena, Str8SkipChopWhitespace(Core_WM_GetClipboardText(scratch.arena)));
+         for (U64 i = 0; i < pasted.size; i += 1) {
+            if (pasted.str[i] < 32 || pasted.str[i] == 127) {
+               pasted.str[i] = ' ';
+            }
+         }
+         if (pasted.size != 0) {
+            _FR_QueryReplace(app_state, pasted);
+            app_state->folders_open = 0;
+            app_state->picks_open = 0;
+         }
+      }
+      ScratchEnd(scratch);
    }
 
    for (WM_Event* event = events->first; event != 0; event = event->next) {
@@ -368,21 +486,14 @@ _FR_Input(App_State* app_state) {
             FR_AddFolder(app_state, node->string);
          }
       }
-      // A character typed, not a key that only moves or edits. Not while a
-      // clip plays and the search bar was not clicked: the keys are the
-      // player's then. Typed into, the search goes back to the hits.
+      // A character typed, not a key that only moves or edits: in at the
+      // cursor, in place of what is selected. Not while a clip plays and
+      // the search bar was not clicked: the keys are the player's then.
       if (event->kind == WM_EventKind_Text && event->character >= 32 && event->character != 127 && !player_keys) {
-         _FR_StopPlaying(app_state);
-         Temp    scratch = ScratchBegin(0, 0);
-         String8 text = Str8From32(scratch.arena, Str32(&event->character, 1));
-         if (app_state->query_size + text.size <= APP_QUERY_CAP) {
-            MemoryCopy(app_state->query + app_state->query_size, text.str, text.size);
-            app_state->query_size += text.size;
-         }
+         Temp scratch = ScratchBegin(0, 0);
+         _FR_QueryReplace(app_state, Str8From32(scratch.arena, Str32(&event->character, 1)));
          app_state->folders_open = 0; // typing is searching: back to the hits
          app_state->picks_open = 0;
-         app_state->search_focused = 1;
-         app_state->search_caret_us = NowTimeUS();
          ScratchEnd(scratch);
       }
    }
@@ -515,6 +626,8 @@ _FR_Input(App_State* app_state) {
          app_state->picks_open = 0;
       } else {
          app_state->query_size = 0;
+         app_state->query_cursor = 0;
+         app_state->query_mark = 0;
       }
    }
 }
@@ -682,6 +795,8 @@ _FR_BeginUI(App_State* app_state, UI_EventList* ui_events, Vec2F32 window_dim) {
        {"notice", UI_ColorSlot_Text, {{1.00f, 0.85f, 0.50f, 1.00f}}},          // FR_Notice's
        {"button", UI_ColorSlot_Border, {{1.00f, 1.00f, 1.00f, 0.16f}}},
        {"button hot", UI_ColorSlot_Background, {{0.30f, 0.38f, 0.55f, 1.00f}}},
+       {"caret", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.90f}}},         // the search bar's
+       {"selection", UI_ColorSlot_Background, {{0.30f, 0.50f, 0.95f, 0.55f}}},
        {"button on", UI_ColorSlot_Background, {{0.24f, 0.40f, 0.78f, 1.00f}}},     // lit: on, or the one that matters most
        {"row playing", UI_ColorSlot_Background, {{0.35f, 0.55f, 0.95f, 0.22f}}},   // the row whose clip is open
        {"player", UI_ColorSlot_Background, {{0.075f, 0.08f, 0.095f, 1.00f}}},      // behind the picture and its bars
@@ -948,30 +1063,74 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
          UI_Box* field = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder |
                                                     UI_BoxFlag_Clip,
                                                 "###search field");
+         UI_Signal field_signal = {0};
          UI_Parent(field) UI_PrefHeight(UI_Pct(1, 1)) UI_FontSize(FR_UIFontSize((F32)(S32)(20.0f * ui))) {
-            UI_Spacer(UI_Px(12.0f * ui, 1));
-            if (app_state->query_size != 0) {
-               UI_SetNextPrefWidth(UI_TextDim(0, 1));
-               UI_Label(Str8(app_state->query, app_state->query_size));
-            }
-            // Half a second on, half a second off.
+            String8 query = Str8(app_state->query, app_state->query_size);
+            F32     field_h = search_h - pad;
+            F32     text_x = (F32)(S32)(12.0f * ui);
+            F32     cursor_x = text_x + Core_FNT_DimFromTagSizeString(UI_TopFont(), UI_TopFontSize(), 0, UI_TopTabSize(),
+                                                                      Str8Prefix(query, app_state->query_cursor)).x;
+            F32     mark_x = text_x + Core_FNT_DimFromTagSizeString(UI_TopFont(), UI_TopFontSize(), 0, UI_TopTabSize(),
+                                                                    Str8Prefix(query, app_state->query_mark)).x;
+
+            // The last built is drawn first (_FR_DrawUITree): the caret,
+            // on top, then the text, then what is selected, under it. The
+            // caret is half a second on, half a second off.
             B32 caret_on = (app_state->search_focused && ((NowTimeUS() - app_state->search_caret_us) / 500000) % 2 == 0);
-            F32 caret_w = (F32)(S32)(8.0f * ui);
             if (caret_on) {
-               UI_SetNextPrefWidth(UI_Px(caret_w, 1));
-               UI_Label(Str8Lit("|"));
-            } else {
-               UI_Spacer(UI_Px(caret_w, 1));
+               UI_SetNextRect(R2F32P(cursor_x, field_h * 0.2f, cursor_x + Max((F32)(S32)(2.0f * ui), 1.0f), field_h * 0.8f));
+               UI_SetNextColorTag(Str8Lit("caret"));
+               UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###search caret");
             }
-            if (app_state->query_size == 0) {
+            UI_Spacer(UI_Px(text_x, 1));
+            if (query.size != 0) {
+               UI_SetNextPrefWidth(UI_TextDim(0, 1));
+               UI_Label(query);
+            } else {
+               UI_Spacer(UI_Px((F32)(S32)(8.0f * ui), 1));
                UI_SetNextPrefWidth(UI_Pct(1, 0));
                UI_SetNextColorTag(Str8Lit("dim"));
                UI_Label(Str8Lit("Search your videos: a man screaming, a car driving down a highway..."));
             }
-         }
-         if (UI_Clicked(UI_SignalFromBox(field))) {
-            app_state->search_focused = 1;
-            app_state->search_caret_us = NowTimeUS();
+            if (cursor_x != mark_x) {
+               UI_SetNextRect(R2F32P(Min(cursor_x, mark_x), field_h * 0.15f, Max(cursor_x, mark_x), field_h * 0.85f));
+               UI_SetNextColorTag(Str8Lit("selection"));
+               UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###search selection");
+            }
+
+            // The mouse: a press puts the cursor at the nearest place
+            // between two characters (with Shift what is selected reaches
+            // there), a drag selects to where it is, a double click
+            // selects the word.
+            field_signal = UI_SignalFromBox(field);
+            if (UI_Pressed(field_signal) || UI_Dragging(field_signal)) {
+               F32 mouse_x = UI_Mouse().x - field->rect.x0 - text_x;
+               U64 at = 0;
+               F32 at_x = 0;
+               for (U64 next = 0; next < query.size;) {
+                  next = _FR_QueryStep(app_state, next, 1, 0);
+                  F32 next_x = Core_FNT_DimFromTagSizeString(UI_TopFont(), UI_TopFontSize(), 0, UI_TopTabSize(),
+                                                             Str8Prefix(query, next)).x;
+                  if (mouse_x < (at_x + next_x) * 0.5f) {
+                     break;
+                  }
+                  at = next;
+                  at_x = next_x;
+               }
+               if (UI_DoubleClicked(field_signal)) {
+                  app_state->query_mark = (at > 0 && query.str[at - 1] != ' ') ? _FR_QueryStep(app_state, at, -1, 1) : at;
+                  app_state->query_cursor = (at < query.size && query.str[at] != ' ') ? _FR_QueryStep(app_state, at, 1, 1) : at;
+               } else if (UI_Pressed(field_signal)) {
+                  app_state->query_cursor = at;
+                  if (!(Core_WM_GetModifiers() & WM_Modifier_Shift)) {
+                     app_state->query_mark = at;
+                  }
+               } else if (fabsf(UI_DragDelta().x) > 3.0f) {
+                  app_state->query_cursor = at;
+               }
+               app_state->search_focused = 1;
+               app_state->search_caret_us = NowTimeUS();
+            }
          }
          // The three places the list can be, as tabs: the one it is in
          // is lit, and a click on another goes there.

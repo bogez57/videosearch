@@ -152,6 +152,10 @@ videos and the models are.
   pause, j and u the round arrows, q loop, p pin, x close, N search, C
   folder). Results, Picks and Folders are tabs beside the search bar,
   the one in use lit.
+- The search bar is a line of text to edit: a cursor to move, selecting
+  with Shift or the mouse, a word at a time with Ctrl, and copy, cut and
+  paste (`_FR_QueryReplace`, `_FR_QueryStep`). The player stays open
+  while the search is changed.
 - This container can check that `frame.c` and the other files that are
   not Windows' own parse and type-check: `clang -fsyntax-only
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
