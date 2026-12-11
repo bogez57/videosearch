@@ -94,8 +94,8 @@ results and what they were found for (`results_arena`, `results_query`,
   (`###timeline`: the clip, the search's other clips in the same video,
   where it is now, a press or a drag seeks); and the buttons
   (`###player_controls`), with the icon font's pictures: play or pause,
-  10 seconds back and on, the time, how fast, loop, the volume (quieter,
-  how loud - a click mutes -, louder), Pick (the clip as it is now,
+  10 seconds back and on, the time, how fast, loop, the jog, the volume
+  (the speaker mutes, a slider beside it), Pick (the clip as it is now,
   trimmed) and close (`play_close`: at the next frame's start, since this
   frame still draws the picture). The two lines and the buttons are on a
   bar of their own colour (`###player bar`). `_fr_button_on` makes the
