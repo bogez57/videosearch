@@ -279,6 +279,26 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
    }
 }
 
+// A new section of the video that is open, from where it is now: the
+// clip is no longer the pick or the hit it was, which stay as they are,
+// and is picked on its own (P) once its ends are set.
+internal void
+_FR_NewSection(App_State* app_state) {
+   SRCH_Hit* clip = &app_state->play_hit;
+   F64       duration_s = VID_Duration(app_state->play_video);
+   clip->start_s = VID_Position(app_state->play_video);
+   clip->end_s = clip->start_s + 5.0;
+   if (duration_s > 0 && clip->end_s > duration_s) {
+      clip->end_s = duration_s;
+      clip->start_s = Max(Min(clip->start_s, duration_s - 1.0), 0.0);
+   }
+   clip->best_s = clip->start_s;
+   app_state->play_pick = 0;
+   app_state->play_to_end = 0;
+   app_state->play_view1_s = 0;
+   FR_Notice(app_state, Str8Lit("A new section from here. Set its ends (drag, or I and O), then P picks it."));
+}
+
 // J K L: 0 stops, 1 plays, more plays that many times as fast, less than 0
 // goes backwards that many times as fast (_FR_UpdatePlaying), paused: the
 // player only plays forwards.
@@ -696,10 +716,14 @@ _FR_Input(App_State* app_state) {
             PCK_SetRange(app_state->picks, app_state->play_pick - 1, clip->start_s, clip->end_s);
          }
       }
+      // N: another section of this video, beside the ones picked.
+      if (Core_WM_KeyPress(events, window, 0, WM_Key_N)) {
+         _FR_NewSection(app_state);
+      }
       if (Core_WM_KeyPress(events, window, 0, WM_Key_P) && app_state->play_pick == 0) {
          if (PCK_Add(app_state->picks, app_state->play_path, app_state->results_query, clip->start_s, clip->end_s, clip->best_s)) {
             app_state->play_pick = app_state->picks->count;
-            FR_Notice(app_state, Str8Lit("Picked. The Picks button has the list."));
+            FR_Notice(app_state, Str8Lit("Picked. N starts another section of this video."));
          } else {
             FR_Notice(app_state, Str8Lit("Not picked: it is among the picks already, or they are full."));
          }
@@ -917,6 +941,7 @@ _FR_BeginUI(App_State* app_state, UI_EventList* ui_events, Vec2F32 window_dim) {
        {"timeline", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.14f}}},  // the player's: the whole video
        {"timeline_clip", UI_ColorSlot_Background, {{0.35f, 0.55f, 0.95f, 1.00f}}}, // the clip played
        {"timeline_other", UI_ColorSlot_Background, {{1.00f, 0.80f, 0.40f, 0.70f}}}, // the search's other clips in it
+       {"timeline_pick", UI_ColorSlot_Background, {{0.35f, 0.85f, 0.50f, 0.90f}}}, // the picks in it
        {"timeline_now", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 1.00f}}},  // where it is
    };
    static UI_Theme theme = {theme_patterns, ArrayCount(theme_patterns)};
@@ -1987,6 +2012,19 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_clip");
                      }
 
+                     // The picks from this video, but for the one the clip is.
+                     for (U64 i = 0; i < app_state->picks->count; i += 1) {
+                        PCK_Pick* pick = &app_state->picks->v[i];
+                        if (i + 1 != app_state->play_pick && pick->end_s > pick->start_s && pick->start_s < view1_s &&
+                            pick->end_s > view0_s && Str8Match(pick->path, app_state->play_path, 0)) {
+                           F32 x0 = pad + (F32)(Max(pick->start_s, view0_s) - view0_s) * view_per_s;
+                           F32 x1 = pad + (F32)(Min(pick->end_s, view1_s) - view0_s) * view_per_s;
+                           UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, Max(x1, x0 + 2.0f), mid + clip_h * 0.5f));
+                           UI_SetNextColorTag(Str8Lit("timeline_pick"));
+                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_pick %llu", (unsigned long long)i);
+                        }
+                     }
+
                      if (app_state->results_library_gen == library->generation) {
                         for (U64 i = 0; i < results->count; i += 1) {
                            SRCH_Hit* other = &results->v[i];
@@ -2074,6 +2112,18 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_clip");
                         }
 
+                        for (U64 i = 0; i < app_state->picks->count; i += 1) {
+                           PCK_Pick* pick = &app_state->picks->v[i];
+                           if (i + 1 != app_state->play_pick && pick->end_s > pick->start_s &&
+                               Str8Match(pick->path, app_state->play_path, 0)) {
+                              F32 x0 = pad + (F32)Min(pick->start_s, duration_s) * per_s;
+                              F32 x1 = Max(pad + (F32)Min(pick->end_s, duration_s) * per_s, x0 + 2.0f);
+                              UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, x1, mid + clip_h * 0.5f));
+                              UI_SetNextColorTag(Str8Lit("timeline_pick"));
+                              UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_pick %llu", (unsigned long long)i);
+                           }
+                        }
+
                         if (app_state->results_library_gen == library->generation) {
                            for (U64 i = 0; i < results->count; i += 1) {
                               SRCH_Hit* other = &results->v[i];
@@ -2104,6 +2154,20 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      // Not sought again for a mouse that has not moved: a seek throws
                      // away what the player has decoded.
                      F64 to_s = Clamp(0.0, (F64)((UI_Mouse().x - timeline->rect.x0 - pad) / line_w), 1.0) * duration_s;
+                     // A press on another of this video's picks: that one is the
+                     // clip now, its ends the ones dragged.
+                     for (U64 i = 0; UI_Pressed(timeline_signal) && i < app_state->picks->count; i += 1) {
+                        PCK_Pick* pick = &app_state->picks->v[i];
+                        if (i + 1 != app_state->play_pick && to_s >= pick->start_s && to_s < pick->end_s &&
+                            Str8Match(pick->path, app_state->play_path, 0)) {
+                           clip->start_s = pick->start_s;
+                           clip->end_s = pick->end_s;
+                           clip->best_s = pick->best_s;
+                           app_state->play_pick = i + 1;
+                           app_state->play_view1_s = 0;
+                           break;
+                        }
+                     }
                      if (UI_Pressed(timeline_signal) || fabs(to_s - app_state->play_scrub_s) > 0.5 * duration_s / line_w) {
                         VID_Scrub(video, to_s);
                         app_state->play_scrub_s = to_s;
@@ -2218,6 +2282,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         } else {
                            FR_Notice(app_state, Str8Lit("Not picked: it is among the picks already, or they are full."));
                         }
+                     }
+                     // Another section of this video, from where it is.
+                     UI_Spacer(UI_Px(2.0f, 1));
+                     _fr_button_icon = Str8Lit("+");
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###section button")) {
+                        _FR_NewSection(app_state);
                      }
                      UI_Spacer(UI_Px(gap, 1));
                      _fr_button_icon = Str8Lit("x");

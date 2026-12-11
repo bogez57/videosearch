@@ -184,8 +184,10 @@ videos and the models are.
   opens its first hit, stopped, and the player has a line with the first
   30 hits back to back, to scrub and play across as one video
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
-  hit. To come: several picks from one video, and the same line for the
-  picks.
+  hit. And several sections of one video: N or the + beside Pick starts
+  another from where it is (`_FR_NewSection`), the video's picks are
+  green on the lines, and a press on one makes it the clip. To come: the
+  same line for the picks.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

@@ -34,6 +34,11 @@ results and what they were found for (`results_arena`, `results_query`,
   start (`play_reel_go`). At a hit's end it plays on into the next
   (`play_reel`, the button beside loop); Page Down and Page Up go a hit
   on or back.
+- Several sections of one video: N, or the + beside Pick, makes the
+  clip a new section from where the video is (`_FR_NewSection`: no longer
+  the pick it was, which stays), to be set and picked on its own. The
+  video's other picks are green on both lines (`timeline_pick`), and a
+  press on one on the whole-video line makes it the clip.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list, which stays (`###content`: the
   list's column, narrower, then `###player column`), from the clip's
