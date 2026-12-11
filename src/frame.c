@@ -1024,12 +1024,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       F32 rows_h = Max(window_dim.y - search_h - bar_h * 2.0f, 0);
 
       //- bgz: the clip being played, as large as fits, in the list's place.
-      // A click on it pauses and plays.
+      // A click on it pauses and plays; a double click on its left half
+      // goes back 10 seconds, on its right half on 10, and each click more
+      // another 10.
       if (app_state->play_video != 0) {
          VID_Video* video = app_state->play_video;
          Vec2S32    size = VID_Size(video);
          F32        timeline_h = (F32)(S32)(36.0f * ui);
-         F32        picture_h = Max(rows_h - timeline_h, 1.0f);
+         F32        controls_h = (F32)(S32)(40.0f * ui);
+         F32        picture_h = Max(rows_h - timeline_h - controls_h, 1.0f);
          F32        scale = Min(window_dim.x / (F32)size.x, picture_h / (F32)size.y);
          Vec2F32    dim = V2F32((F32)(S32)((F32)size.x * scale), (F32)(S32)((F32)size.y * scale));
 
@@ -1051,9 +1054,27 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         Str8Lit("###player_picture"));
             }
          }
-         if (UI_Clicked(UI_SignalFromBox(player))) {
+         UI_Signal player_signal = UI_SignalFromBox(player);
+         if (UI_DoubleClicked(player_signal)) {
+            // The first click of the two paused or played it: put back.
+            U64 now_us = NowTimeUS();
+            if (now_us - app_state->play_skip_us > (U64)(1000000.0 * Core_WM_GetSystemInfo()->double_click_time)) {
+               _FR_Shuttle(app_state, (VID_IsPlaying(video) || app_state->play_shuttle < 0) ? 0 : 1);
+            }
+            app_state->play_skip_us = now_us;
+            app_state->play_skip_eat = 1;
+            B32 back = (UI_Mouse().x < window_dim.x * 0.5f);
+            VID_Seek(video, Max(VID_Position(video) + (back ? -10.0 : 10.0), 0.0));
+            app_state->play_to_end = 0;
+            FR_Notice(app_state, back ? Str8Lit("Back 10 seconds.") : Str8Lit("On 10 seconds."));
+         }
+         if (UI_Clicked(player_signal)) {
             app_state->search_focused = 0;
-            _FR_Shuttle(app_state, (VID_IsPlaying(video) || app_state->play_shuttle < 0) ? 0 : 1);
+            if (app_state->play_skip_eat) {
+               app_state->play_skip_eat = 0;
+            } else {
+               _FR_Shuttle(app_state, (VID_IsPlaying(video) || app_state->play_shuttle < 0) ? 0 : 1);
+            }
          }
 
          //- bgz: under it, the whole video as a line: the clip played on
@@ -1119,6 +1140,50 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                VID_Seek(video, to_s);
                app_state->play_to_end = 0;
             }
+         }
+
+         //- bgz: under the line, the buttons: play or pause, 10 seconds
+         // back and on, the time, and at the right loop and mute.
+         UI_SetNextPrefWidth(UI_Px(window_dim.x, 1));
+         UI_SetNextPrefHeight(UI_Px(controls_h, 1));
+         UI_SetNextChildLayoutAxis(Axis2_X);
+         UI_Box* controls = UI_BuildBoxFromStringf(0, "###player_controls");
+         UI_Parent(controls) UI_PrefHeight(UI_Pct(1, 1)) {
+            F32 button_h = (F32)(S32)(30.0f * ui);
+            F32 button_w = (F32)(S32)(84.0f * ui);
+            B32 going = (VID_IsPlaying(video) || app_state->play_shuttle < 0);
+            UI_Spacer(UI_Px(pad, 1));
+            if (_FR_Button(going ? Str8Lit("Pause") : Str8Lit("Play"), button_w, button_h, "###play button")) {
+               _FR_Shuttle(app_state, going ? 0 : 1);
+            }
+            F64 skip_s = 0;
+            UI_Spacer(UI_Px(pad * 0.5f, 1));
+            if (_FR_Button(Str8Lit("- 10 s"), button_w, button_h, "###back button")) {
+               skip_s = -10.0;
+            }
+            UI_Spacer(UI_Px(pad * 0.5f, 1));
+            if (_FR_Button(Str8Lit("+ 10 s"), button_w, button_h, "###on button")) {
+               skip_s = 10.0;
+            }
+            if (skip_s != 0) {
+               VID_Seek(video, Max(VID_Position(video) + skip_s, 0.0));
+               app_state->play_to_end = 0;
+            }
+            UI_Spacer(UI_Px(pad, 1));
+            UI_SetNextPrefWidth(UI_TextDim(1, 1));
+            UI_SetNextPrefHeight(UI_Px(button_h, 1));
+            UI_Label(PushStr8F(scratch.arena, "%S / %S", _FR_Clock(scratch.arena, VID_Position(video)),
+                               _FR_Clock(scratch.arena, duration_s)));
+            UI_Spacer(UI_Pct(1, 0));
+            if (_FR_Button(app_state->play_loop ? Str8Lit("Loop: on") : Str8Lit("Loop: off"), button_w * 1.3f, button_h,
+                           "###loop button")) {
+               app_state->play_loop = !app_state->play_loop;
+            }
+            UI_Spacer(UI_Px(pad * 0.5f, 1));
+            if (_FR_Button(AUD_IsMuted() ? Str8Lit("Unmute") : Str8Lit("Mute"), button_w, button_h, "###mute button")) {
+               AUD_SetMuted(!AUD_IsMuted());
+            }
+            UI_Spacer(UI_Px(pad, 1));
          }
       }
 
@@ -1489,8 +1554,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                    (app_state->play_video != 0 && app_state->search_focused)
                        ? Str8Lit("Type to search again. Esc gives the keys back to the player.")
                    : (app_state->play_video != 0)
-                       ? Str8Lit("Space plays. J K L shuttle. , and . step a frame. Left, Right 5 s, Shift 1 s. Home, End: the "
-                                 "clip's ends. I, O trim. P picks. Ctrl+/ loops. Up, Down volume, M mutes. Esc goes back.")
+                       ? Str8Lit("Double click the picture's left or right: 10 s. Space plays. J K L shuttle. , and . a frame. "
+                                 "Left, Right 5 s. I, O trim. P picks. Up, Down volume. Esc goes back.")
                        : folders_shown
                              ? Str8Lit("Add a folder to search its videos, or Remove one. Esc or the Folders button goes back.")
                              : picks_shown

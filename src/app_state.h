@@ -102,6 +102,8 @@ struct App_State {
    B32        play_loop;   // the clip plays over and over: at its end it starts again. For every clip, until turned off
    F64        play_shuttle; // J K L: 0 stopped, 1 playing, 2, 4, 8 that many times as fast; -1 to -8 backwards
    U64        play_back_us; // backwards, when it last went back
+   U64        play_skip_us;  // when a double click on the picture last skipped
+   B32        play_skip_eat; // that double click's second click is not a pause
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. Always a string that lasts (a literal).

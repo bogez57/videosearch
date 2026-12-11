@@ -142,6 +142,9 @@ videos and the models are.
   volume are `VID_SetSpeed` and `AUD_SetVolume`, added to the video and
   audio layers here. Backspace, and typing after a click on
   the search bar, edit the search while a clip plays.
+- The player by the mouse, as YouTube's: a double click on the picture's
+  left or right half skips 10 seconds, and under the line are buttons for
+  Play or Pause, 10 seconds back and on, the time, Loop and Mute.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

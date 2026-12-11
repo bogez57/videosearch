@@ -38,7 +38,12 @@ results and what they were found for (`results_arena`, `results_query`,
   mutes, everything; Esc goes back to the hits. The status line has where
   it is to the frame (`_FR_Timecode`). Backspace edits the search all the
   same, and a click on the search bar gives it the typing until Esc: a
-  changed search stops the clip and shows the hits. Under the picture
+  changed search stops the clip and shows the hits. A double
+  click on the picture's left half goes back 10 seconds, on its right
+  half on 10, and each click more another 10 (`play_skip_us`,
+  `play_skip_eat`). Under the line are the buttons (`###player_controls`):
+  Play or Pause, 10 seconds back and on, the time, Loop and Mute. Under
+  the picture
   is the whole video as a line (`###timeline`, its pieces floating boxes at
   their places): the clip played on it, the search's other clips in the
   same video, and where it is now. A press or a drag on it seeks there.
