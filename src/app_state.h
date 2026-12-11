@@ -108,8 +108,9 @@ struct App_State {
    U64        play_skip_us;  // when a double click on the picture last skipped
    B32        play_skip_eat; // that double click's second click is not a pause
    SRCH_Hit   play_from;      // the clip as it was when opened, untrimmed: which row it is
-   F64        play_view0_s;   // what the close-up line under the picture shows, from and to
+   F64        play_view0_s;   // what the video's line under the picture shows, from and to
    F64        play_view1_s;
+   F64        play_zoom;      // how many times closer than the whole video that is: the mouse's wheel. 1, or 0: all of it
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
    F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none
    B32        play_close;     // the player's Close was clicked: closed at the next frame's start

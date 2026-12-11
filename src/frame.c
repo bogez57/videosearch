@@ -270,7 +270,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_shuttle = 1;
       app_state->play_scrub_resume = 0;
       app_state->play_auto = 0;
-      app_state->play_view1_s = 0; // the close-up is fitted to this clip
+      app_state->play_zoom = 1; // the line shows the whole video
       VID_SetSpeed(app_state->play_video, 1.0);
       if (same_video || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
@@ -295,7 +295,6 @@ _FR_NewSection(App_State* app_state) {
    clip->best_s = clip->start_s;
    app_state->play_pick = 0;
    app_state->play_to_end = 0;
-   app_state->play_view1_s = 0;
    FR_Notice(app_state, Str8Lit("A new section from here. Set its ends (drag, or I and O), then P picks it."));
 }
 
@@ -1787,7 +1786,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             SRCH_Hit*  clip = &app_state->play_hit;
             Vec2S32    size = VID_Size(video);
             F64        duration_s = VID_Duration(video);
-            F32        trim_h = (F32)(S32)(44.0f * ui);
+            F32        trim_h = (F32)(S32)(26.0f * ui);
             F32        controls_h = (F32)(S32)(48.0f * ui);
             // The reel's line, when there are two hits or more to put on it.
             S64 reel_idx = _FR_ReelIdx(app_state);
@@ -1799,7 +1798,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   reel_s += app_state->results.v[i].end_s - app_state->results.v[i].start_s;
                }
             }
-            F32        reel_h = (reel_count >= 2) ? (F32)(S32)(30.0f * ui) : 0;
+            F32        reel_h = (reel_count >= 2) ? (F32)(S32)(26.0f * ui) : 0;
             F32        picture_h = Max(rows_h - reel_h - trim_h - controls_h, 1.0f);
             F32        scale = Min(player_w / (F32)size.x, picture_h / (F32)size.y);
             Vec2F32    dim = V2F32((F32)(S32)((F32)size.x * scale), (F32)(S32)((F32)size.y * scale));
@@ -1865,11 +1864,19 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   // clip on it, its two ends handles that are dragged to make
                   // it longer or shorter, the video's picks, the search's
                   // other clips in it, and where it is now. A press or a drag
-                  // anywhere else on it goes there.
+                  // anywhere else on it goes there. The mouse's wheel over it
+                  // shows less of the video, closer, about where the mouse is,
+                  // and what is shown follows the video as it plays out of it.
                   B32 has_clip = (clip->end_s > clip->start_s);
                   F64 last_s = (duration_s > 0) ? duration_s : 1000000.0;
-                  app_state->play_view0_s = 0;
-                  app_state->play_view1_s = Max(duration_s, Max(clip->end_s, 1.0));
+                  F64 whole_s = Max(duration_s, Max(clip->end_s, 1.0));
+                  F64 span_s = whole_s / Max(app_state->play_zoom, 1.0);
+                  if (VID_IsPlaying(video) && (VID_Position(video) < app_state->play_view0_s ||
+                                               VID_Position(video) > app_state->play_view0_s + span_s)) {
+                     app_state->play_view0_s = VID_Position(video) - span_s * 0.1;
+                  }
+                  app_state->play_view0_s = Clamp(0.0, app_state->play_view0_s, whole_s - span_s);
+                  app_state->play_view1_s = app_state->play_view0_s + span_s;
                   F64 view0_s = app_state->play_view0_s;
                   F64 view1_s = Max(app_state->play_view1_s, view0_s + 0.1);
                   F32 view_per_s = line_w / (F32)(view1_s - view0_s);
@@ -1877,11 +1884,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
 
                   UI_SetNextPrefWidth(UI_Px(player_w, 1));
                   UI_SetNextPrefHeight(UI_Px(trim_h, 1));
-                  UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###trim");
+                  UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_Scroll | UI_BoxFlag_Clip, "###trim");
                   UI_Parent(trim) {
-                     F32 line_h = (F32)(S32)(8.0f * ui);
-                     F32 clip_h = (F32)(S32)(22.0f * ui);
-                     F32 handle_w = Max((F32)(S32)(9.0f * ui), 6.0f);
+                     F32 line_h = (F32)(S32)(4.0f * ui);
+                     F32 clip_h = (F32)(S32)(12.0f * ui);
+                     F32 handle_w = Max((F32)(S32)(5.0f * ui), 4.0f);
                      F32 mid = (F32)(S32)(trim_h * 0.5f);
 
                      // The last built is drawn first (_FR_DrawUITree), so what is
@@ -1889,7 +1896,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      // clip, the other clips, the line.
                      if (has_clip) {
                         for (S32 end = 0; end < 2; end += 1) {
-                           F32 x = pad + (F32)(((end == 0) ? clip->start_s : clip->end_s) - view0_s) * view_per_s;
+                           F64 end_at_s = (end == 0) ? clip->start_s : clip->end_s;
+                           if (end_at_s < view0_s || end_at_s > view1_s) continue;
+                           F32 x = pad + (F32)(end_at_s - view0_s) * view_per_s;
                            UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, trim_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, trim_h - 3.0f));
                            UI_SetNextColorTag(Str8Lit("trim_handle"));
                         UI_SetNextHoverCursor(WM_Cursor_LeftRight);
@@ -1917,10 +1926,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_now");
                      }
 
-                     if (has_clip) {
-                        F32 x0 = pad + (F32)(clip->start_s - view0_s) * view_per_s;
-                        F32 x1 = pad + (F32)(clip->end_s - view0_s) * view_per_s;
-                        UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, x1, mid + clip_h * 0.5f));
+                     if (has_clip && clip->start_s < view1_s && clip->end_s > view0_s) {
+                        F32 x0 = pad + (F32)(Max(clip->start_s, view0_s) - view0_s) * view_per_s;
+                        F32 x1 = pad + (F32)(Min(clip->end_s, view1_s) - view0_s) * view_per_s;
+                        UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, Max(x1, x0 + 2.0f), mid + clip_h * 0.5f));
                         UI_SetNextColorTag(Str8Lit("timeline_clip"));
                         UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_clip");
                      }
@@ -1960,6 +1969,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   }
                   UI_Signal trim_signal = UI_SignalFromBox(trim);
                   F64       trim_s = Clamp(view0_s, view0_s + (F64)((UI_Mouse().x - trim->rect.x0 - pad) / view_per_s), view1_s);
+                  if (trim_signal.scroll.y != 0) {
+                     // Half as much again closer for each notch, down to two
+                     // seconds across; the time under the mouse stays under it.
+                     F64 zoom = Max(app_state->play_zoom, 1.0) * pow(1.5, -(F64)trim_signal.scroll.y);
+                     zoom = Clamp(1.0, zoom, Max(whole_s / 2.0, 1.0));
+                     F64 at = (trim_s - view0_s) / (view1_s - view0_s);
+                     app_state->play_zoom = zoom;
+                     app_state->play_view0_s = trim_s - at * whole_s / zoom;
+                  }
                   if (dragged != 0) {
                      // The end goes where the mouse is, and the picture with it,
                      // stopped: what is seen is the frame the clip will start or
@@ -2138,7 +2156,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   if (reel_count >= 2) {
                      F32 reel_gap = 2.0f;
                      F32 reel_per_s = Max(line_w - reel_gap * (F32)(reel_count - 1), 1.0f) / (F32)Max(reel_s, 0.1);
-                     F32 block_h = (F32)(S32)(18.0f * ui);
+                     F32 block_h = (F32)(S32)(12.0f * ui);
                      F32 mid = (F32)(S32)(reel_h * 0.5f);
                      UI_SetNextPrefWidth(UI_Px(player_w, 1));
                      UI_SetNextPrefHeight(UI_Px(reel_h, 1));

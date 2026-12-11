@@ -189,8 +189,8 @@ videos and the models are.
   green on the line, and a press on one makes it the clip. The player's
   bar is, as J asked, Resolve's order: one line for the whole video with
   the clip's ends on it (no close-up), the buttons, the reel at the
-  bottom. To come: the same line for the picks, and a way to zoom the
-  video's line, since a short clip in a long video is a pixel wide.
+  bottom. The video's line is zoomed with the mouse's wheel (`play_zoom`).
+  To come: the same line for the picks.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

@@ -28,7 +28,9 @@ results and what they were found for (`results_arena`, `results_query`,
   one line (`###trim`: the clip with its two ends to drag, the picks, the
   other hits, where it is), the buttons, and at the bottom the reel. The
   close-up line of the clip is gone: what is said of it below is of this
-  one line, whose view is always the whole video.
+  one line. It shows the whole video, or less of it closer: the mouse's
+  wheel over it (`play_zoom`, `play_view0_s`), about where the mouse is,
+  following the video as it plays out of what is shown.
 - The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
   to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
   opens its first hit, stopped, with what is typed still going to the
