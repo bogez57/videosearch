@@ -193,6 +193,12 @@ videos and the models are.
   Shift with a drag on it marks another section (`play_select_drag`);
   a marked section is a pick at once (`_FR_PickSection`).
   To come: the same line for the picks.
+- Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
+  Ctrl+Y step through the picks and the clip's ends as they were
+  (`src/undo`: each step is the whole of what is edited, kept flat and
+  copied back, found by looking once a frame for what differs, so
+  nothing that edits calls it). Not in it: the search bar's text, the
+  folders.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

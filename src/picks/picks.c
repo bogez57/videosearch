@@ -126,6 +126,18 @@ PCK_Move(PCK_Picks* picks, U64 idx, S64 by) {
 }
 
 internal void
+PCK_Set(PCK_Picks* picks, PCK_Pick* v, U64 count) {
+   ArenaClear(picks->arena);
+   picks->count = Min(count, PCK_CAP);
+   for (U64 i = 0; i < picks->count; i += 1) {
+      picks->v[i] = v[i];
+      picks->v[i].path = PushStr8Copy(picks->arena, v[i].path);
+      picks->v[i].query = PushStr8Copy(picks->arena, v[i].query);
+   }
+   _PCK_Save(picks);
+}
+
+internal void
 PCK_SetRange(PCK_Picks* picks, U64 idx, F64 start_s, F64 end_s) {
    if (idx < picks->count) {
       picks->v[idx].start_s = start_s;

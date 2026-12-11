@@ -60,6 +60,7 @@ struct App_State {
    // The clips picked out of the hits (src\picks), and their panel, in the
    // list's place when it is up and the Folders panel is not.
    PCK_Picks*    picks;
+   UND_Undo*     undo; // what was edited, to step back through (src\undo)
    B32           picks_open;
    UI_ScrollRows picks_scroll;
 

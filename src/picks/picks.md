@@ -9,7 +9,7 @@ are to be cut together, and the timeline of them an editing program reads.
   `App_State.picks`: up to `PCK_CAP` picks, each a video's path, what was
   searched for when it was picked, and its start, end and best moment in
   seconds (start and end both 0: the whole video). Their strings are on
-  its arena, which only `PCK_Clear` empties.
+  its arena, which only `PCK_Clear` and `PCK_Set` empty.
 - `bin\local\picks.txt`: a pick a line - start, end and best moment in
   thousandths of a second, the path and the query, with tabs between -
   written again on every change and read by `PCK_Alloc`.
@@ -17,7 +17,7 @@ are to be cut together, and the timeline of them an editing program reads.
 ## Functions
 
 - `PCK_Alloc(file_path)`, `PCK_Find`, `PCK_Add` (0 if it is there already or
-  there is no room), `PCK_Remove`, `PCK_Clear`, `PCK_Move` (one place up or
+  there is no room), `PCK_Remove`, `PCK_Clear`, `PCK_Set` (all of them at once, for undo), `PCK_Move` (one place up or
   down), `PCK_SetRange`, `PCK_Seconds`.
 - `PCK_Export(picks, file_path)`: the picks as one timeline, each a cut of
   its video, one after another. The file is FCPXML 1.9, which DaVinci

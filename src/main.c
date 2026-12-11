@@ -52,6 +52,7 @@
 #include "search/search.h"
 #include "thumbs/thumbs.h"
 #include "picks/picks.h"
+#include "undo/undo.h"
 #include "app_state.h"
 #include "frame.h"
 
@@ -76,6 +77,7 @@
 #include "search/search.c"
 #include "thumbs/thumbs.c"
 #include "picks/picks.c"
+#include "undo/undo.c"
 #include "frame.c"
 
 ////////////////////////////////
@@ -177,6 +179,7 @@ _EntryPoint(CmdLine* cmdline) {
    AUD_Init();
    app_state.thumbs = THM_Alloc();
    app_state.play_arena = ArenaAlloc();
+   app_state.undo = UND_Alloc();
 
    // The videos: the folders searched last time, and any on the command line.
    app_state.library = LIB_Alloc();

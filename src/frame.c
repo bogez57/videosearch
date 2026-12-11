@@ -238,6 +238,7 @@ internal void
 _FR_StopPlaying(App_State* app_state) {
    VID_Close(app_state->play_video);
    app_state->play_video = 0;
+   app_state->undo->moved_on = 1;
 }
 
 // Opens the video at path in place of the list, and plays it from the
@@ -260,6 +261,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
          app_state->play_name = Str8SkipLastSlash(app_state->play_path);
       }
       app_state->play_hit = *hit;
+      app_state->undo->moved_on = 1;
       app_state->play_from = *hit;
       app_state->play_trim_drag = 0;
       app_state->play_to_end = (hit->end_s > hit->start_s);
@@ -277,6 +279,30 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
          VID_Seek(app_state->play_video, hit->start_s);
       }
       VID_SetPlaying(app_state->play_video, 1);
+   }
+}
+
+// A step back in what was edited (by -1), or on again (by 1): the picks
+// as they were, and the clip if the player still has that video.
+internal void
+_FR_Undo(App_State* app_state, S64 by) {
+   UND_State* state = (app_state->play_trim_drag || app_state->play_select_drag) ? 0 : UND_Step(app_state->undo, by);
+   if (state == 0) {
+      FR_Notice(app_state, (by < 0) ? Str8Lit("Nothing to undo.") : Str8Lit("Nothing to redo."));
+   } else {
+      PCK_Set(app_state->picks, state->picks, state->count);
+      if (app_state->play_video != 0) {
+         SRCH_Hit* clip = &app_state->play_hit;
+         if (Str8Match(state->path, app_state->play_path, 0)) {
+            clip->start_s = state->start_s;
+            clip->end_s = state->end_s;
+            clip->best_s = state->best_s;
+         }
+         app_state->play_pick = (U64)(PCK_Find(app_state->picks, app_state->play_path, clip->start_s, clip->end_s) + 1);
+         app_state->play_to_end = 0;
+      }
+      app_state->undo->moved_on = 1;
+      FR_Notice(app_state, (by < 0) ? Str8Lit("Undone. Ctrl+Y puts it back.") : Str8Lit("Redone."));
    }
 }
 
@@ -504,6 +530,14 @@ _FR_Input(App_State* app_state) {
       _FR_StopPlaying(app_state);
    }
    B32           player_keys = (app_state->play_video != 0 && !app_state->search_focused);
+
+   if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_Z)) {
+      _FR_Undo(app_state, -1);
+   }
+   if (Core_WM_KeyPress(events, window, WM_Modifier_Ctrl, WM_Key_Y) ||
+       Core_WM_KeyPress(events, window, WM_Modifier_Ctrl | WM_Modifier_Shift, WM_Key_Z)) {
+      _FR_Undo(app_state, 1);
+   }
 
    app_state->query_cursor = Min(app_state->query_cursor, app_state->query_size);
    app_state->query_mark = Min(app_state->query_mark, app_state->query_size);
@@ -2128,6 +2162,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            clip->end_s = pick->end_s;
                            clip->best_s = pick->best_s;
                            app_state->play_pick = i + 1;
+                           app_state->undo->moved_on = 1;
                            break;
                         }
                      }
@@ -2420,6 +2455,14 @@ FrameWork(App_State* app_state) {
       }
 
       UI_EndBuild();
+   }
+
+   // After all that can edit: a step to undo if anything is not as it was.
+   {
+      B32       has_player = (app_state->play_video != 0);
+      SRCH_Hit* clip = &app_state->play_hit;
+      UND_Track(app_state->undo, app_state->picks, has_player ? app_state->play_path : Str8Lit(""), has_player ? clip->start_s : 0,
+                has_player ? clip->end_s : 0, has_player ? clip->best_s : 0, app_state->play_trim_drag || app_state->play_select_drag);
    }
 
    Core_D_BeginFrame();

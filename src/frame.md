@@ -40,6 +40,13 @@ results and what they were found for (`results_arena`, `results_query`,
   the press to the mouse (`play_select_drag`); a click alone, five
   seconds. A section marked so, or with N or the +, is in the picks at
   once (`_FR_PickSection`).
+- Undo: Ctrl+Z steps back through what was edited (a pick added, taken
+  out, moved, all cleared; a clip's ends dragged or set with I and O; a
+  section marked), Ctrl+Y or Ctrl+Shift+Z on again (`_FR_Undo`, the
+  undo layer). `FR_Frame` shows the undo layer what there is after the
+  UI is built (`UND_Track`), a drag held back until it is over; what
+  opens another clip or closes the player sets `undo->moved_on`, so that
+  is no step.
 - The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
   to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
   opens its first hit, stopped, with what is typed still going to the

@@ -42,6 +42,9 @@ internal B32  PCK_Add(PCK_Picks* picks, String8 path, String8 query, F64 start_s
 internal void PCK_Remove(PCK_Picks* picks, U64 idx);
 internal void PCK_Clear(PCK_Picks* picks);
 
+// All of them at once, in place of what there was: v is not the picks' own.
+internal void PCK_Set(PCK_Picks* picks, PCK_Pick* v, U64 count);
+
 // One place up (by -1) or down (by 1) in the order.
 internal void PCK_Move(PCK_Picks* picks, U64 idx, S64 by);
 internal void PCK_SetRange(PCK_Picks* picks, U64 idx, F64 start_s, F64 end_s);
