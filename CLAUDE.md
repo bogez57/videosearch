@@ -188,7 +188,8 @@ videos and the models are.
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
   hit. And several sections of one video: N or the + beside Pick starts
   another from where it is (`_FR_NewSection`), the video's picks are
-  green on the line, and a press on one makes it the clip. The player's
+  green on the line, and a press on one, or on another hit there, makes
+  it the clip and scrolls the list to its row (type-checked, not yet tried). The player's
   bar is, as J asked, Resolve's order: one line for the whole video with
   the clip's ends on it (no close-up), the buttons, the reel at the
   bottom, each line under a title ("SOURCE VIDEO", "SEARCH REEL"). The video's line is zoomed with the mouse's wheel (`play_zoom`), and

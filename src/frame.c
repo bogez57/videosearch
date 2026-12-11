@@ -430,6 +430,7 @@ _FR_ReelOpen(App_State* app_state, U64 idx, F64 time_s, F64 shuttle) {
       B32       was_auto = app_state->play_auto;
       _FR_PlayClip(app_state, path, hit,
                    reel->of_picks ? (S64)reel->picks[idx] - 1 : PCK_Find(app_state->picks, path, hit->start_s, hit->end_s));
+      app_state->list_show_open = 1;
       app_state->search_focused = search_focused;
       app_state->play_auto = was_auto;
       if (app_state->play_video != 0) {
@@ -1742,7 +1743,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                UI_ScrollRowsFlags scroll_flags = UI_ScrollRowsFlag_RowClicks;
                UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->picks_scroll, V2F32(list_w, picks_h), (S64)row_count,
                                                                   row_h, 0, scroll_flags, "###picks");
-               UI_ScrollRowsEnd(&app_state->picks_scroll, &rows_frame, 0, scroll_flags);
+               S64 show_row = 0;
+               for (U64 r = 0; app_state->list_show_open && r < row_count; r += 1) {
+                  if (rows[r] + 1 == app_state->play_pick) {
+                     show_row = (S64)r;
+                     app_state->picks_scroll.show_picked = 1;
+                  }
+               }
+               app_state->list_show_open = 0;
+               UI_ScrollRowsEnd(&app_state->picks_scroll, &rows_frame, show_row, scroll_flags);
 
                UI_Parent(rows_frame.rows_box) UI_ColorTag(Str8Lit("row")) {
                   for (S64 row_idx = rows_frame.first_row; row_idx < rows_frame.last_row; row_idx += 1) {
@@ -1839,7 +1848,23 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                UI_ScrollRowsFlags scroll_flags = UI_ScrollRowsFlag_RowClicks;
                UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->results_scroll, V2F32(list_w, rows_h),
                                                                   (S64)results->count, row_h, 0, scroll_flags, "###hits");
-               UI_ScrollRowsEnd(&app_state->results_scroll, &rows_frame, 0, scroll_flags);
+               // The open clip's row, scrolled to once it was chosen on the
+               // player's lines: the hit it is, or else one it overlaps.
+               S64 show_row = -1;
+               for (U64 i = 0; app_state->list_show_open && i < results->count; i += 1) {
+                  SRCH_Hit* hit = &results->v[i];
+                  if (hit->start_s < app_state->play_hit.end_s && app_state->play_hit.start_s < hit->end_s &&
+                      Str8Match(library->videos[hit->video_idx].path, app_state->play_path, 0)) {
+                     B32 exact = (hit->start_s == app_state->play_hit.start_s && hit->end_s == app_state->play_hit.end_s);
+                     if (show_row < 0 || exact) {
+                        show_row = (S64)i;
+                     }
+                     if (exact) break;
+                  }
+               }
+               app_state->list_show_open = 0;
+               app_state->results_scroll.show_picked |= (show_row >= 0);
+               UI_ScrollRowsEnd(&app_state->results_scroll, &rows_frame, Max(show_row, 0), scroll_flags);
 
                UI_Parent(rows_frame.rows_box) UI_ColorTag(Str8Lit("row")) {
                   for (S64 row_idx = rows_frame.first_row; row_idx < rows_frame.last_row; row_idx += 1) {
@@ -1856,8 +1881,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            pick_idx = (S64)i;
                         }
                      }
-                     if (was_playing && hit->start_s == app_state->play_from.start_s && hit->end_s == app_state->play_from.end_s &&
-                         Str8Match(video->path, app_state->play_path, 0)) {
+                     // The open clip's: the hit it was opened from, or one it overlaps.
+                     B32 is_open = (hit->start_s == app_state->play_from.start_s && hit->end_s == app_state->play_from.end_s) ||
+                                   (hit->start_s < app_state->play_hit.end_s && app_state->play_hit.start_s < hit->end_s);
+                     if (was_playing && is_open && Str8Match(video->path, app_state->play_path, 0)) {
                         row_box->background_color = UI_ThemeColor(Str8Lit("playing"), UI_ColorSlot_Background);
                      }
 
@@ -2301,6 +2328,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      }
                      // A press on another of this video's picks: that one is the
                      // clip now, its ends the ones dragged.
+                     B32 switched = 0;
                      for (U64 i = 0; UI_Pressed(trim_signal) && i < app_state->picks->count; i += 1) {
                         PCK_Pick* pick = &app_state->picks->v[i];
                         if (i + 1 != app_state->play_pick && trim_s >= pick->start_s && trim_s < pick->end_s &&
@@ -2310,6 +2338,24 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            clip->best_s = pick->best_s;
                            app_state->play_pick = i + 1;
                            app_state->undo->moved_on = 1;
+                           app_state->list_show_open = 1;
+                           switched = 1;
+                           break;
+                        }
+                     }
+                     // Or on another of the search's clips in it: that one.
+                     for (U64 i = 0; UI_Pressed(trim_signal) && !switched &&
+                                     app_state->results_library_gen == library->generation && i < results->count;
+                          i += 1) {
+                        SRCH_Hit* other = &results->v[i];
+                        B32       is_played = (other->start_s < clip->end_s && clip->start_s < other->end_s);
+                        if (other->end_s > other->start_s && !is_played && trim_s >= other->start_s && trim_s < other->end_s &&
+                            Str8Match(library->videos[other->video_idx].path, app_state->play_path, 0)) {
+                           *clip = *other;
+                           app_state->play_from = *other;
+                           app_state->play_pick = (U64)(PCK_Find(app_state->picks, app_state->play_path, other->start_s, other->end_s) + 1);
+                           app_state->undo->moved_on = 1;
+                           app_state->list_show_open = 1;
                            break;
                         }
                      }

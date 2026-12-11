@@ -69,6 +69,9 @@ struct App_State {
    // width, from dragging the edges between the columns. 0: as they start.
    F32 list_part;
    F32 tree_part;
+   // The list scrolls to the open clip's row, once: set when another clip is
+   // chosen on the player's lines.
+   B32 list_show_open;
    // The tree of pick folders at the right: which folders are open in it (by
    // their name's hash), the row picked, the last press (row + 1, for double
    // clicks), and the right click menu, on a folder or a pick (+ 1).

@@ -80,7 +80,12 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   clip a new section from where the video is (`_FR_NewSection`: no longer
   the pick it was, which stays), a pick of its own at once. The
   video's other picks are green on both lines (`timeline_pick`), and a
-  press on one on the whole-video line makes it the clip.
+  press on one on the whole-video line makes it the clip, as a press on
+  one of the search's other clips there does (`timeline_other`). Then,
+  and when the reel opens another clip, the list scrolls to the clip's
+  row once (`list_show_open`: its pick in a pick folder, else the hit it
+  is or overlaps), and that row is lit (a hit is lit when it is the one
+  opened or overlaps the clip).
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list (`###content`: the list's
   column, then `###player column`, which is there, empty, with nothing
