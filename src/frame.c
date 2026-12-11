@@ -2599,9 +2599,13 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            Core_WM_SetMouseOnScreen(app_state->play_jog_from);
                            S64 frames = (S64)floor(app_state->play_jog_px / frame_px + 0.5f);
                            if (frames != app_state->play_jog_frames) {
+                              // Each step in the frames of the video it is in then: the
+                              // reel's clips can be at different rates.
+                              F64 end_s = jog_reel ? reel_s : Max(duration_s, 0.0);
+                              app_state->play_jog_s = Clamp(0.0, app_state->play_jog_s + (F64)(frames - app_state->play_jog_frames) / app_state->play_fps, end_s);
                               app_state->play_jog_frames = frames;
                               if (jog_reel) {
-                                 F64 left_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, reel_s);
+                                 F64 left_s = app_state->play_jog_s;
                                  S64 to_idx = -1;
                                  F64 to_s = 0;
                                  for (U64 i = 0; i < reel->count; i += 1) {
@@ -2620,7 +2624,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                     app_state->play_scrub_s = to_s;
                                  }
                               } else {
-                                 F64 to_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, Max(duration_s, 0.0));
+                                 F64 to_s = app_state->play_jog_s;
                                  VID_Scrub(video, to_s);
                                  app_state->play_scrub_s = to_s;
                               }

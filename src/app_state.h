@@ -151,7 +151,7 @@ struct App_State {
    F64        play_select_s;
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
    Vec2F32    play_jog_from;   // the jog: where on screen the mouse pressed it (the hidden cursor is held there), how far it has moved since,
-   F32        play_jog_px;     // the time then, and how many frames from it the drag is
+   F32        play_jog_px;     // where it has gone to, and how many frames the drag has made
    B32        play_jog_held;   // dragged this frame: the cursor stays hidden
    F64        play_jog_s;
    S64        play_jog_frames;
