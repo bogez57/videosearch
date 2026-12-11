@@ -168,12 +168,16 @@ videos and the models are.
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
   paths and empty stand-ins for the headers it can't find; the errors
   left are in `audio_wasapi.c` and `picker_win32.c` only.
-- Planned, not built: a faster player (`Claude outputs/playback_speed_plan.md`):
-  numbers in the log first, then one opening a click, the picture before
-  the sound after a seek, frames nothing depends on left undecoded on the
-  way to a time, the graphics card's decoder in the player, a frame's
-  step without a seek, scrubs finished one at a time, and fast play that
-  only makes the frames it shows.
+- A faster player, on the branch `faster_scrub` (J asked for a branch
+  for this), from `Claude outputs/playback_speed_plan.md`: the log says
+  where the player's time goes (stage 0, measured: a seek has its picture
+  in 30 to 130 ms, but of 20 seeks asked for in a drag one or two were
+  shown), and stages 1 to 3 and 5 to 7 are in, type-checked, not yet
+  measured: one opening a click, the picture before the sound after a
+  seek, frames nothing depends on left undecoded on the way to a time, a
+  frame's step without a seek, scrubs finished one at a time, and fast
+  play that only makes the frames it shows. Stage 4, the graphics card's
+  decoder in the player, waits for numbers that ask for it.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

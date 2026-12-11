@@ -617,14 +617,16 @@ see"). One row a stage, filled in as it is measured.
 
 | After stage | ms to the picture (worst) | frames decoded for each | decoding, ms a frame | into pixels, ms | none was ready | longest frame, ms | opened in, ms |
 |---|---|---|---|---|---|---|---|
-| 0 (before) | | | | | | | |
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
+| 0 (before) | 30 to 116 (133) | 3 to 158, mostly 20 to 60 | 1.0 to 1.7 | 2.9 | 0 | 34 | 43 |
+| 1, 2, 3, 5, 6, 7 together | | | | | | | |
 | 4 | | | | | | | |
-| 5 | | | | | | | |
-| 6 | | | | | | | |
-| 7 | | | | | | | |
+
+What stage 0 found (one x265 film, 1920 x 1040, on the processor): the
+decoder is quick, a millisecond a frame, and the keyframes are nearer than
+feared, so a seek has its picture in 30 to 130 ms. What is wrong is the
+dragging: of 16 to 25 seeks asked for in half a second, 1 to 3 were shown.
+That is stage 6's. Stage 4, the card, is left until the numbers ask for
+it: the processor is not what is waited for.
 
 ## Sources
 

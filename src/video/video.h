@@ -46,6 +46,8 @@ internal Vec2S32  VID_Size(VID_Video* video); // of the texture, in pixels
 // 0 if the file does not say.
 internal F64 VID_Duration(VID_Video* video);
 internal F64 VID_Position(VID_Video* video);
+// 0 if the file does not say.
+internal F64 VID_FramesPerSecond(VID_Video* video);
 
 // Playing a video that is at its end starts it over.
 internal B32  VID_IsPlaying(VID_Video* video);
@@ -55,6 +57,9 @@ internal void VID_Seek(VID_Video* video, F64 time_s);
 // before it that can be decoded on its own is shown at once, and the frame
 // at the time when it has been decoded up to - if no other seek comes first.
 internal void VID_Scrub(VID_Video* video, F64 time_s);
+// Stopped: shows the frame after the one showing. It is already decoded,
+// so this is at once, where a seek would start from the keyframe.
+internal void VID_StepFrame(VID_Video* video);
 // Whether it has played to its end and stopped there.
 internal B32  VID_HasEnded(VID_Video* video);
 

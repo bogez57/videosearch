@@ -27,7 +27,8 @@ results and what they were found for (`results_arena`, `results_query`,
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list, which stays (`###content`: the
   list's column, narrower, then `###player column`), from the clip's
-  start. A click on another row plays that one there; the row whose clip
+  start. A click on another row plays that one there, and a row of the
+  video that is open already only seeks in it; the row whose clip
   is open is lit (`play_from`, `play_pick`). `_FR_UpdatePlaying` stops it
   at the clip's end, once (`play_to_end`), or starts it again while
   `play_loop` is on; `_FR_StopPlaying`.
@@ -69,7 +70,7 @@ results and what they were found for (`results_arena`, `results_query`,
   fast up to 8 (`VID_SetSpeed`, not heard above 1), J the same backwards
   (paused, a seek back every tenth of a second), K stops; comma and
   period, or J and L with K held, step a frame (`play_fps`, from
-  `VID_DecoderMediaInfo`); Left and Right go 5 seconds, with Shift 1;
+  `VID_FramesPerSecond`; one frame on is `VID_StepFrame`, no seek); Left and Right go 5 seconds, with Shift 1;
   Home and End go to the clip's ends; Ctrl+/ loops; Up and Down are the
   volume (`AUD_SetVolume`) and M mutes, everything; I and O make the clip
   start or end where the video is, and P puts it among the picks; a clip

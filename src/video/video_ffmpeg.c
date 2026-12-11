@@ -119,6 +119,7 @@ struct VID_Decoder {
    F64                sound_zero_s;           // the video's start, which is time 0 for the sound too
    B32                sound_is_draining;
    F64                sound_next_s;           // when the sound after the last decoded is heard
+   F64                sound_from_s;           // set by a seek: sound from well before it is not decoded. 0: all of it is
 
    // Decoded sound not given out yet: a frame of the file's sound is
    // usually more than is asked for at once.
@@ -550,8 +551,11 @@ VID_DecoderOpenOnCard(Arena* arena, String8 path, S32 max_dim, S32 sound_rate, V
 
 // Decodes the next frame into decoder->frame, which the caller unrefs, and
 // says when it is shown. 0 at the end, or when it can't go on.
+// For from_s: no frame is left undecoded.
+#define _VID_EVERY_FRAME (-1.0e30)
+
 internal B32
-_VID_DecodeFrame(VID_Decoder* decoder, F64* time_s_out) {
+_VID_DecodeFrame(VID_Decoder* decoder, F64 from_s, F64* time_s_out) {
    B32 result = 0;
    U64 began_us = NowTimeUS();
 
@@ -586,7 +590,12 @@ _VID_DecodeFrame(VID_Decoder* decoder, F64* time_s_out) {
 
       if (_VID_NextPacket(decoder, 0)) {
          // A packet it can't take is passed over: one bad one does not end
-         // the video.
+         // the video. On the way to a time, a frame from before it that
+         // no other frame is decoded from is not decoded: it never comes out.
+         S64 pts = decoder->packet->pts;
+         B32 is_before = (pts != AV_NOPTS_VALUE &&
+                          (F64)(pts - decoder->start_ticks) * decoder->seconds_per_tick < from_s);
+         decoder->codec->skip_frame = is_before ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
          avcodec_send_packet(decoder->codec, decoder->packet);
          av_packet_unref(decoder->packet);
       } else {
@@ -668,13 +677,13 @@ VID_DecoderGetStats(VID_Decoder* decoder, VID_DecoderStats* stats_out) {
 
 internal B32
 VID_DecoderNextFrame(VID_Decoder* decoder, U8* pixels, F64* time_s_out) {
-   return _VID_DecodeFrame(decoder, time_s_out) && _VID_ConvertFrame(decoder, pixels);
+   return _VID_DecodeFrame(decoder, _VID_EVERY_FRAME, time_s_out) && _VID_ConvertFrame(decoder, pixels);
 }
 
 internal B32
 VID_DecoderNextFrameFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out) {
    B32 result = 0;
-   while (_VID_DecodeFrame(decoder, time_s_out)) {
+   while (_VID_DecodeFrame(decoder, _VID_EVERY_FRAME, time_s_out)) {
       if (*time_s_out >= from_s) {
          result = _VID_ConvertFrame(decoder, pixels);
          break;
@@ -686,7 +695,7 @@ VID_DecoderNextFrameFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time
 
 internal B32
 VID_DecoderNextFrameIfFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out, B32* skipped_out) {
-   B32 result = _VID_DecodeFrame(decoder, time_s_out);
+   B32 result = _VID_DecodeFrame(decoder, from_s, time_s_out);
    *skipped_out = 0;
    if (result) {
       if (*time_s_out >= from_s) {
@@ -791,7 +800,15 @@ VID_DecoderNextSound(VID_Decoder* decoder, F32* samples, U64 frame_cap, F64* tim
          return 0; // the end, or it can't go on
       }
       if (_VID_NextPacket(decoder, 1)) {
-         avcodec_send_packet(decoder->sound_codec, decoder->packet);
+         // Sound from well before the time sought is let go undecoded: the
+         // player cuts it off. A quarter of a second of it is decoded, for
+         // the codecs whose sound leans on what came just before.
+         S64 pts = decoder->packet->pts;
+         B32 is_before = (decoder->sound_from_s > 0 && pts != AV_NOPTS_VALUE &&
+                          (F64)pts * decoder->sound_seconds_per_tick - decoder->sound_zero_s < decoder->sound_from_s - 0.25);
+         if (!is_before) {
+            avcodec_send_packet(decoder->sound_codec, decoder->packet);
+         }
          av_packet_unref(decoder->packet);
       } else {
          decoder->sound_is_draining = 1;
@@ -811,6 +828,7 @@ VID_DecoderNextSound(VID_Decoder* decoder, F32* samples, U64 frame_cap, F64* tim
 internal void
 VID_DecoderSeek(VID_Decoder* decoder, F64 time_s) {
    decoder->last_time_s = time_s;
+   decoder->sound_from_s = time_s;
 
    S64 ticks = decoder->start_ticks;
    if (decoder->seconds_per_tick > 0) {

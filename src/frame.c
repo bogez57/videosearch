@@ -244,26 +244,32 @@ _FR_StopPlaying(App_State* app_state) {
 // clip's start: a hit's, or the pick_idx'th pick's (-1: not a pick's).
 internal void
 _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
-   _FR_StopPlaying(app_state);
+   // The video that is open already stays open: only the place changes.
+   B32 same_video = (app_state->play_video != 0 && Str8Match(app_state->play_path, path, 0));
+   if (!same_video) {
+      _FR_StopPlaying(app_state);
+      app_state->play_video = VID_Open(path);
+   }
    app_state->search_focused = 0;
-   app_state->play_video = VID_Open(path);
    if (app_state->play_video == 0) {
       FR_Notice(app_state, Str8Lit("That video could not be opened."));
    } else {
-      ArenaClear(app_state->play_arena);
+      if (!same_video) {
+         ArenaClear(app_state->play_arena);
+         app_state->play_path = PushStr8Copy(app_state->play_arena, path);
+         app_state->play_name = Str8SkipLastSlash(app_state->play_path);
+      }
       app_state->play_hit = *hit;
       app_state->play_from = *hit;
       app_state->play_trim_drag = 0;
-      app_state->play_path = PushStr8Copy(app_state->play_arena, path);
-      app_state->play_name = Str8SkipLastSlash(app_state->play_path);
       app_state->play_to_end = (hit->end_s > hit->start_s);
       app_state->play_pick = (U64)(pick_idx + 1);
-      VID_MediaInfo info = {0};
-      VID_DecoderMediaInfo(path, &info);
-      app_state->play_fps = (info.rate_num > 0 && info.rate_den > 0) ? (F64)info.rate_num / (F64)info.rate_den : 25.0;
+      F64 fps = VID_FramesPerSecond(app_state->play_video);
+      app_state->play_fps = (fps > 0) ? fps : 25.0;
       app_state->play_last_s = hit->start_s;
       app_state->play_shuttle = 1;
-      if (hit->start_s > 0) {
+      VID_SetSpeed(app_state->play_video, 1.0);
+      if (same_video || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
       }
       VID_SetPlaying(app_state->play_video, 1);
@@ -537,7 +543,11 @@ _FR_Input(App_State* app_state) {
       while (Core_WM_KeyPress(events, window, 0, WM_Key_Right)) seek_s += 5.0;
       while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Left)) seek_s -= 1.0;
       while (Core_WM_KeyPress(events, window, WM_Modifier_Shift, WM_Key_Right)) seek_s += 1.0;
-      if (frames != 0) {
+      if (frames == 1 && seek_s == 0) {
+         _FR_Shuttle(app_state, 0);
+         VID_StepFrame(video);
+         app_state->play_to_end = 0;
+      } else if (frames != 0) {
          _FR_Shuttle(app_state, 0);
          seek_s += (F64)frames / app_state->play_fps;
       }

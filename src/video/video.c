@@ -36,6 +36,11 @@
 // the picture - the clock is the computer's own.
 
 #define _VID_QUEUE_CAP 4
+// Frames the screen shows a second, near enough. Faster than 1x, one frame
+// is made into pixels for each of these and no more.
+#define _VID_SHOWN_A_SECOND 60.0
+// How long a scrub is given to get to its frame before the next one takes its place.
+#define _VID_SCRUB_WAIT_US 150000
 
 typedef struct _VID_Frame _VID_Frame;
 struct _VID_Frame {
@@ -72,6 +77,7 @@ struct VID_Video {
    F64        seek_time_s;
    B32        seek_preview; // the seek is VID_Scrub's
    B32        at_end; // the decoder has no more frames, since the last seek
+   F64        decode_speed; // speed, for the decode thread
    VID_DecoderStats decoder_stats; // as of the last frame queued
 
    // Sound, if has_sound. The ring holds ring_count frames of it (a left
@@ -97,6 +103,10 @@ struct VID_Video {
    U64 updated_us;  // when VID_Update last ran. 0: not yet
    B32 need_frame;  // show the next frame decoded, whatever its time: the first, and after a seek
    B32 ended;       // stopped at its end: playing starts it over
+   B32 scrubbing;      // the last seek was a scrub
+   U64 scrub_asked_us; // when the scrub on its way was asked for
+   B32 scrub_next;     // another time was asked for meanwhile: gone to when this one has its frame
+   F64 scrub_next_s;
    F64 speed;       // 1: by its sound. Else by the computer's clock, that much faster, and not heard (VID_SetSpeed)
 
    //- bgz: for the log's lines (VID_Update)
@@ -181,6 +191,9 @@ _VID_DecodeThread(void* p) {
    U64 serial = 0;       // the seek this thread is on
    F64 skip_before = 0;  // frames and sound from before this are thrown away
    B32 want_preview = 0; // but the first frame decoded after the seek is shown meanwhile
+   B32 picture_first = 0; // since a seek, until its frame is in the queue: sound waits
+   F64 speed = 1.0;
+   F64 next_wanted_s = 0; // faster than 1x: frames from before this are not made into pixels
    U64 decoded_since_seek = 0;
 
    for (;;) {
@@ -200,7 +213,7 @@ _VID_DecodeThread(void* p) {
          // Sound first while little of it waits: a gap in sound is heard,
          // a late frame is hardly seen.
          B32 sound_is_low = ((F64)video->ring_count < _VID_RING_AHEAD_SECONDS * (F64)AUD_SAMPLE_RATE);
-         if (sound_wants && (sound_is_low || !frames_want)) {
+         if (sound_wants && ((sound_is_low && !picture_first) || !frames_want)) {
             do_sound = 1;
             break;
          }
@@ -210,6 +223,7 @@ _VID_DecodeThread(void* p) {
          CondVarWait(video->wake_decode, video->mutex, max_U64);
       }
       B32 quit = video->quit;
+      speed = video->decode_speed;
       if (!quit) {
          if (video->seek_serial != serial) {
             serial = video->seek_serial;
@@ -234,6 +248,8 @@ _VID_DecodeThread(void* p) {
       if (do_seek) {
          VID_DecoderSeek(video->decoder, seek_time_s);
          skip_before = seek_time_s;
+         picture_first = 1;
+         next_wanted_s = 0;
          decoded_since_seek = 0;
       }
 
@@ -282,13 +298,16 @@ _VID_DecodeThread(void* p) {
          F64 time_s = 0;
          B32 skipped = 0;
          F64 frame_s = (video->info.frames_per_second > 0) ? 1.0 / video->info.frames_per_second : 0.04;
-         F64 from_s = skip_before - frame_s * 0.5;
+         F64 from_s = Max(skip_before, next_wanted_s) - frame_s * 0.5;
          B32 got_frame = VID_DecoderNextFrameIfFrom(video->decoder, want_preview ? -1.0 : from_s, pixels, &time_s, &skipped);
          B32 is_preview = (got_frame && want_preview && time_s < from_s);
          want_preview = 0;
          decoded_since_seek += (got_frame != 0);
          if (got_frame && skipped) {
             continue;
+         }
+         if (!got_frame || !is_preview) {
+            picture_first = 0;
          }
 
          // Say it is there - unless a seek was asked for meanwhile.
@@ -303,6 +322,9 @@ _VID_DecodeThread(void* p) {
                video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].decoded_before = decoded_since_seek;
                VID_DecoderGetStats(video->decoder, &video->decoder_stats);
                video->queue_count += 1;
+               if (!is_preview) {
+                  next_wanted_s = (speed > 1.0) ? time_s + speed / _VID_SHOWN_A_SECOND : 0;
+               }
             } else {
                video->at_end = 1;
             }
@@ -336,6 +358,7 @@ VID_Open(String8 path) {
       video->decoder = decoder;
       video->info = info;
       video->speed = 1.0;
+      video->decode_speed = 1.0;
 
       U64 frame_size = (U64)info.size.x * (U64)info.size.y * 4;
       for (U64 i = 0; i < _VID_QUEUE_CAP; i += 1) {
@@ -419,6 +442,11 @@ VID_Position(VID_Video* video) {
    return video->position_s;
 }
 
+internal F64
+VID_FramesPerSecond(VID_Video* video) {
+   return video->info.frames_per_second;
+}
+
 internal B32
 VID_IsPlaying(VID_Video* video) {
    return video->playing;
@@ -448,6 +476,7 @@ VID_SetSpeed(VID_Video* video, F64 speed) {
    // waits for it to be heard.
    MutexTake(video->mutex);
    video->sound_on = (video->sound_on && video->speed == 1.0);
+   video->decode_speed = video->speed;
    video->heard_us = 0;
    MutexDrop(video->mutex);
 }
@@ -482,12 +511,32 @@ _VID_SeekTo(VID_Video* video, F64 time_s, B32 preview) {
 
 internal void
 VID_Seek(VID_Video* video, F64 time_s) {
+   video->scrubbing = 0;
+   video->scrub_next = 0;
    _VID_SeekTo(video, time_s, 0);
 }
 
 internal void
 VID_Scrub(VID_Video* video, F64 time_s) {
-   _VID_SeekTo(video, time_s, 1);
+   U64 now_us = NowTimeUS();
+   if (video->scrubbing && video->need_frame && now_us - video->scrub_asked_us < _VID_SCRUB_WAIT_US) {
+      // The one on its way first. The clock says where the mouse is meanwhile.
+      video->scrub_next = 1;
+      video->scrub_next_s = time_s;
+      video->position_s = Max(time_s, 0.0);
+   } else {
+      video->scrubbing = 1;
+      video->scrub_next = 0;
+      video->scrub_asked_us = now_us;
+      _VID_SeekTo(video, time_s, 1);
+   }
+}
+
+internal void
+VID_StepFrame(VID_Video* video) {
+   if (!video->playing && !video->ended) {
+      video->need_frame = 1; // the next in the queue, whatever the clock says (VID_Update)
+   }
 }
 
 internal void
@@ -546,10 +595,11 @@ VID_Update(VID_Video* video) {
       video->position_s += dt_s * video->speed;
    }
 
-   // Not heard at another speed: the sound the clock has passed is let go,
-   // so that the decoder goes on with it, and at 1 again it is from here.
+   // Not heard at another speed, or stepped past while stopped: the sound
+   // the clock has passed is let go, so that the decoder goes on with it,
+   // and when it is heard again it is from here.
    B32 let_go = 0;
-   if (video->playing && video->speed != 1.0 && video->ring_count != 0 && video->ring_time_s < video->position_s) {
+   if ((!video->playing || video->speed != 1.0) && video->ring_count != 0 && video->ring_time_s < video->position_s) {
       U64 drop = Min(video->ring_count, (U64)((video->position_s - video->ring_time_s) * (F64)AUD_SAMPLE_RATE) + 1);
       video->ring_first = (video->ring_first + drop) % video->ring_cap;
       video->ring_count -= drop;
@@ -574,7 +624,8 @@ VID_Update(VID_Video* video) {
          // has started (below) and it is shown when that is heard: the
          // sound takes a while to come out of the speakers - a fifth of a
          // second, on a Bluetooth headset - and the picture waits for it.
-         if (by_sound && !(is_heard && frame->time_s <= heard_s)) {
+         // Not a scrub's: that is shown at once.
+         if (by_sound && !video->scrubbing && !(is_heard && frame->time_s <= heard_s)) {
             break;
          }
       } else if (frame->time_s > video->position_s) {
@@ -669,5 +720,12 @@ VID_Update(VID_Video* video) {
       video->stat_upload_us = 0;
       video->stat_longest_s = 0;
       video->stat_play_line_us = now_us;
+   }
+
+   // The scrub that waited: when the one before it has its frame, or has taken too long.
+   if (video->scrub_next && (!video->need_frame || now_us - video->scrub_asked_us >= _VID_SCRUB_WAIT_US)) {
+      video->scrub_next = 0;
+      video->scrub_asked_us = now_us;
+      _VID_SeekTo(video, video->scrub_next_s, 1);
    }
 }

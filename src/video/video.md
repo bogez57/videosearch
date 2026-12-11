@@ -33,6 +33,21 @@ decoding, making into pixels and sending to the texture, whether the
 card decodes, and the longest gap between two of the program's frames.
 `Claude outputs/playback_speed_plan.md` says what they are for.
 
+From that plan, stages 1 to 3 and 5 to 7 (type-checked, on J's PC to be
+measured): `VID_FramesPerSecond`; after a seek the decode thread makes the
+picture before the sound (`picture_first`), and the decoder lets sound
+from well before the time go undecoded (`sound_from_s`); on the way to a
+time, frames no other frame is decoded from are not decoded
+(`_VID_DecodeFrame`'s `from_s`, `skip_frame`; only through
+`VID_DecoderNextFrameIfFrom`, so the indexer and the thumbnails are as
+they were); `VID_StepFrame` shows the next frame waiting, with no seek,
+and sound stepped past while stopped is let go; a scrub on its way is
+given `_VID_SCRUB_WAIT_US` to show its frame before the next takes its
+place, only the last time asked for meanwhile is gone to, and a scrub's
+frame is shown at once even while playing; and faster than 1x one frame
+is made into pixels for each the screen shows (`_VID_SHOWN_A_SECOND`,
+`decode_speed`).
+
 ## Used by
 
 - `src/indexer`: `VID_DecoderOpenOnCard` (or `VID_DecoderOpen` with
