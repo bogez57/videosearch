@@ -193,9 +193,10 @@ videos and the models are.
   Shift with a drag on it marks another section (`play_select_drag`);
   a marked section is a pick at once (`_FR_PickSection`).
   To come: the same line for the picks.
-- The jog (on `faster_scrub`, type-checked, not yet tried): a ridged
-  strip beside the 10 second buttons; pressed and dragged sideways it
-  goes a frame for every 5 pixels, as Resolve's jog does (`###jog`).
+- The jog (on `faster_scrub`, type-checked, not yet tried): a little
+  ball between < and > beside the 10 second buttons; pressed and dragged
+  sideways it goes a frame for every 5 pixels, as Resolve's jog does
+  (`###jog`). The volume is the speaker (mute) and a small slider.
 - Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
   (`src/undo`: each step is the whole of what is edited, kept flat and

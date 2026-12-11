@@ -41,10 +41,13 @@ results and what they were found for (`results_arena`, `results_query`,
   seconds. A section marked so, or with N or the +, is in the picks at
   once (`_FR_PickSection`).
 - The jog (`###jog`), beside the 10 second buttons, as Resolve's: a
-  press stops the video, and a drag sideways from there goes a frame for
-  every 5 pixels (`play_jog_x`, `play_jog_s`, `play_jog_frames`, sought
-  with `VID_Scrub` when the frame changes). Its ridges move a frame's
-  pixels a frame, with the video.
+  little ball between < and >. A press on any of it stops the video, and
+  a drag sideways from there goes a frame for every 5 pixels
+  (`play_jog_x`, `play_jog_s`, `play_jog_frames`, sought with `VID_Scrub`
+  when the frame changes). Its grooves turn with the video, as if it
+  rolled a frame's pixels a frame.
+- The volume: the speaker button mutes, and a slider beside it
+  (`###volume slider`) is pressed, dragged or turned with the wheel.
 - Undo: Ctrl+Z steps back through what was edited (a pick added, taken
   out, moved, all cleared; a clip's ends dragged or set with I and O; a
   section marked), Ctrl+Y or Ctrl+Shift+Z on again (`_FR_Undo`, the

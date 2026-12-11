@@ -2217,42 +2217,62 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         app_state->play_to_end = 0;
                      }
 
-                     // The jog, as Resolve's: pressed and dragged sideways it
-                     // goes a frame for every few pixels the mouse moves,
-                     // stopped, from where it was. Its ridges move with the
-                     // video, a frame's pixels a frame.
+                     // The jog, as Resolve's: a little ball between < and >.
+                     // Pressed and dragged sideways it goes a frame for
+                     // every few pixels the mouse moves, stopped, from where
+                     // it was. Its grooves turn with the video, as if it
+                     // rolled a frame's pixels a frame.
                      {
-                        F32 jog_w = (F32)(S32)(96.0f * ui);
                         F32 frame_px = Max((F32)(S32)(5.0f * ui), 3.0f);
-                        F32 ridge_gap = (F32)(S32)(8.0f * ui);
+                        F32 arrow_w = (F32)(S32)(12.0f * ui);
+                        F32 ball_d = (F32)(S32)(22.0f * ui);
                         UI_Spacer(UI_Px(gap, 1));
-                        UI_SetNextPrefWidth(UI_Px(jog_w, 1));
-                        UI_SetNextColorTag(Str8Lit("button"));
+                        UI_SetNextPrefWidth(UI_Px(ball_d + 2.0f * arrow_w, 1));
+                        UI_SetNextChildLayoutAxis(Axis2_X);
                         UI_SetNextHoverCursor(WM_Cursor_LeftRight);
-                        UI_Box* jog = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder |
-                                                                UI_BoxFlag_Clip,
-                                                             "###jog");
+                        UI_Box*   jog = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###jog");
                         UI_Signal jog_signal = UI_SignalFromBox(jog);
-                        for EachEnumVal(Corner, corner) {
-                           jog->corner_radii[corner] = (F32)(S32)(button_h * 0.18f);
-                        }
-                        if (UI_Hovering(jog_signal) || UI_Dragging(jog_signal)) {
-                           jog->background_color = UI_ThemeColor(Str8Lit("button hot"), UI_ColorSlot_Background);
-                        }
-                        UI_Parent(jog) {
-                           F64 frame_at = VID_Position(video) * app_state->play_fps;
-                           F32 shift = (F32)fmod(frame_at * (F64)frame_px, (F64)ridge_gap);
-                           for (S32 r = 0; (F32)r * ridge_gap < jog_w + ridge_gap; r += 1) {
-                              F32 x = (F32)r * ridge_gap - shift;
-                              F32 edge = Min(x, jog_w - x) / (jog_w * 0.5f); // 0 at its ends, 1 in the middle: a wheel seen side on
-                              if (edge <= 0) continue;
-                              F32 half_h = button_h * (0.15f + 0.2f * edge);
-                              UI_SetNextRect(R2F32P(x, button_h * 0.5f - half_h, x + 1.0f, button_h * 0.5f + half_h));
-                              UI_SetNextColorTag(Str8Lit("dim"));
-                              UI_Box* ridge = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###jog ridge %d", r);
-                              ridge->background_color = UI_ThemeColor(Str8Lit("timeline_now"), UI_ColorSlot_Background);
-                              ridge->background_color.w = 0.15f + 0.45f * edge;
+                        B32       jog_hot = (UI_Hovering(jog_signal) || UI_Dragging(jog_signal));
+                        UI_Parent(jog) UI_FontSize(FR_UIFontSize((F32)(S32)(13.0f * ui))) {
+                           UI_SetNextPrefWidth(UI_Px(arrow_w, 1));
+                           UI_SetNextColorTag(Str8Lit("dim"));
+                           UI_SetNextTextAlignment(UI_TextAlign_Center);
+                           UI_Label(Str8Lit("<"));
+                           UI_SetNextPrefWidth(UI_Px(ball_d, 1));
+                           UI_SetNextChildLayoutAxis(Axis2_Y);
+                           UI_Box* column = UI_BuildBoxFromStringf(0, "###jog column");
+                           UI_Parent(column) {
+                              UI_Spacer(UI_Pct(1, 0));
+                              UI_SetNextPrefHeight(UI_Px(ball_d, 1));
+                              UI_SetNextColorTag(Str8Lit("button"));
+                              UI_Box* ball = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder | UI_BoxFlag_Clip, "###jog ball");
+                              for EachEnumVal(Corner, corner) {
+                                 ball->corner_radii[corner] = ball_d * 0.5f;
+                              }
+                              if (jog_hot) {
+                                 ball->background_color = UI_ThemeColor(Str8Lit("button hot"), UI_ColorSlot_Background);
+                              }
+                              UI_Parent(ball) {
+                                 F32 r = ball_d * 0.5f;
+                                 F64 turn = VID_Position(video) * app_state->play_fps * (F64)frame_px / (F64)r;
+                                 for (S32 g = 0; g < 4; g += 1) {
+                                    F64 angle = turn + (F64)g * 3.14159265358979 * 0.5;
+                                    F32 facing = (F32)cos(angle); // 1 towards the eye, under 0 round the back
+                                    if (facing <= 0) continue;
+                                    F32 x = r + r * 0.8f * (F32)sin(angle);
+                                    F32 half_h = r * 0.55f * (F32)sqrt(Max(1.0f - ((x - r) / r) * ((x - r) / r), 0.0f));
+                                    UI_SetNextRect(R2F32P(x - 0.75f, r - half_h, x + 0.75f, r + half_h));
+                                    UI_Box* groove = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###jog groove %d", g);
+                                    groove->background_color = UI_ThemeColor(Str8Lit("timeline_now"), UI_ColorSlot_Background);
+                                    groove->background_color.w = 0.2f + 0.6f * facing;
+                                 }
+                              }
+                              UI_Spacer(UI_Pct(1, 0));
                            }
+                           UI_SetNextPrefWidth(UI_Px(arrow_w, 1));
+                           UI_SetNextColorTag(Str8Lit("dim"));
+                           UI_SetNextTextAlignment(UI_TextAlign_Center);
+                           UI_Label(Str8Lit(">"));
                         }
                         if (UI_Pressed(jog_signal)) {
                            if (app_state->play_shuttle != 0) {
@@ -2301,28 +2321,52 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         app_state->play_reel = !app_state->play_reel;
                      }
 
-                     // The volume: quieter, how loud (a click mutes), louder.
+                     // The volume: the speaker (a click mutes), and a slider
+                     // to press or drag, or turn the wheel over.
                      UI_Spacer(UI_Px(group, 1));
-                     F32 volume = AUD_Volume();
-                     _fr_button_icon = Str8Lit("-");
-                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###quieter button")) {
-                        volume -= 0.1f;
-                     }
-                     UI_Spacer(UI_Px(2.0f, 1));
                      _fr_button_on = AUD_IsMuted();
                      _fr_button_icon = Str8Lit("t");
-                     if (_FR_Button(AUD_IsMuted() ? Str8Lit("off") : PushStr8F(scratch.arena, "%.0f%%", AUD_Volume() * 100.0f),
-                                    (F32)(S32)(84.0f * ui), button_h, "###mute button")) {
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###mute button")) {
                         AUD_SetMuted(!AUD_IsMuted());
                      }
-                     UI_Spacer(UI_Px(2.0f, 1));
-                     _fr_button_icon = Str8Lit("+");
-                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###louder button")) {
-                        volume += 0.1f;
-                     }
-                     if (volume != AUD_Volume()) {
-                        AUD_SetVolume((F32)(S32)(volume * 10.0f + 0.5f) / 10.0f);
-                        AUD_SetMuted(0);
+                     {
+                        F32 slider_w = (F32)(S32)(64.0f * ui);
+                        F32 knob_d = (F32)(S32)(10.0f * ui);
+                        F32 track_h = Max((F32)(S32)(3.0f * ui), 2.0f);
+                        F32 inset = knob_d * 0.5f + 2.0f;
+                        F32 level = AUD_IsMuted() ? 0.0f : AUD_Volume();
+                        UI_Spacer(UI_Px(4.0f, 1));
+                        UI_SetNextPrefWidth(UI_Px(slider_w, 1));
+                        UI_Box*   slider = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_Scroll, "###volume slider");
+                        UI_Signal slider_signal = UI_SignalFromBox(slider);
+                        UI_Parent(slider) {
+                           F32 mid = button_h * 0.5f;
+                           F32 knob_x = inset + level * (slider_w - 2.0f * inset);
+                           UI_SetNextRect(R2F32P(knob_x - knob_d * 0.5f, mid - knob_d * 0.5f, knob_x + knob_d * 0.5f, mid + knob_d * 0.5f));
+                           UI_SetNextColorTag(Str8Lit("timeline_now"));
+                           UI_Box* knob = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###volume knob");
+                           for EachEnumVal(Corner, corner) {
+                              knob->corner_radii[corner] = knob_d * 0.5f;
+                           }
+                           UI_SetNextRect(R2F32P(inset, mid - track_h * 0.5f, knob_x, mid + track_h * 0.5f));
+                           UI_SetNextColorTag(Str8Lit("button on"));
+                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###volume level");
+                           UI_SetNextRect(R2F32P(inset, mid - track_h * 0.5f, slider_w - inset, mid + track_h * 0.5f));
+                           UI_SetNextColorTag(Str8Lit("timeline"));
+                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###volume track");
+                        }
+                        F32 volume = AUD_Volume();
+                        if (UI_Pressed(slider_signal) || UI_Dragging(slider_signal)) {
+                           volume = (UI_Mouse().x - slider->rect.x0 - inset) / (slider_w - 2.0f * inset);
+                        }
+                        if (slider_signal.scroll.y != 0) {
+                           volume -= 0.05f * (F32)slider_signal.scroll.y;
+                        }
+                        volume = Clamp(0.0f, volume, 1.0f);
+                        if (volume != AUD_Volume()) {
+                           AUD_SetVolume(volume);
+                           AUD_SetMuted(0);
+                        }
                      }
 
                      // Into the picks as it is now, trimmed, or out of them.
