@@ -1572,6 +1572,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                B32 back = 0;
                B32 clear = 0;
                S64 send = -2; // the folder whose new picks are written as a timeline; -1: all of them
+               S64 results_of = -1; // the folder whose search is shown again
                S64 open_to = -1;
                S64 remove_folder = -1;
                S64 remove = -1; // done after the list has been gone through
@@ -1593,6 +1594,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      UI_Spacer(UI_Px(pad, 1));
                      if (open >= 0) {
                         back = _FR_Button(Str8Lit("< Folders"), (F32)(S32)(110.0f * ui), button_h, "###picks back");
+                        UI_Spacer(UI_Px(8.0f * ui, 1));
+                        if (_FR_Button(Str8Lit("Results"), (F32)(S32)(90.0f * ui), button_h, "###picks results")) {
+                           results_of = open;
+                        }
                         UI_Spacer(UI_Px(8.0f * ui, 1));
                         _fr_button_on = 1;
                         if (_FR_Button(Str8Lit("Export Resolve timeline"), (F32)(S32)(220.0f * ui), button_h, "###picks send")) {
@@ -1666,9 +1671,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_SetNextColorTag(Str8Lit("dim"));
                            UI_Label(PushStr8F(scratch.arena, "%llu clips, %S, %llu not sent yet", (unsigned long long)count,
                                               _FR_Clock(scratch.arena, seconds), (unsigned long long)new_count));
-                           char* names[] = {"Export Resolve timeline", "Remove"};
-                           for (U64 b = was_playing ? 1 : 0; b < ArrayCount(names); b += 1) {
-                              F32 w = (F32)(S32)(((b == 0) ? 220.0f : 90.0f) * ui);
+                           char* names[] = {"Results", "Export Resolve timeline", "Remove"};
+                           for (U64 b = 0; b < ArrayCount(names); b += 1) {
+                              if (b == 1 && was_playing) continue;
+                              F32 w = (F32)(S32)(((b == 1) ? 220.0f : 90.0f) * ui);
                               UI_SetNextPrefWidth(UI_Px(w, 1));
                               UI_SetNextChildLayoutAxis(Axis2_Y);
                               UI_Box* column = UI_BuildBoxFromStringf(0, "###folder column %llu %lld", (unsigned long long)b, row_idx);
@@ -1678,13 +1684,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                                 row_idx)) {
                                     button_clicked = 1;
                                     if (b == 0) {
+                                       results_of = row_idx;
+                                    } else if (b == 1) {
                                        send = row_idx;
                                     } else {
                                        remove_folder = row_idx;
                                     }
                                  }
                               }
-                              UI_Spacer(UI_Px(((b == 1) ? pad : 8.0f * ui), 1));
+                              UI_Spacer(UI_Px(((b == 2) ? pad : 8.0f * ui), 1));
                            }
                         }
                         UI_Signal signal = UI_SignalFromBox(row_box);
@@ -1783,6 +1791,16 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                if (back) {
                   app_state->picks_folder_open = 0;
                   MemoryZeroStruct(&app_state->picks_scroll);
+               }
+               // A folder's search in the bar again, and its hits in the list,
+               // its picks among them.
+               if (results_of >= 0) {
+                  String8 name = PushStr8Copy(scratch.arena, folders[results_of]);
+                  app_state->query_cursor = 0;
+                  app_state->query_mark = app_state->query_size;
+                  _FR_QueryReplace(app_state, name);
+                  app_state->picks_open = 0;
+                  app_state->folders_open = 0;
                }
                if (open_to >= 0) {
                   String8 name = folders[open_to];
@@ -1893,6 +1911,13 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      UI_Box* row_box = UI_ListRow(row_h, 0, UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground, "###hit %lld", row_idx);
                      S64     pick_idx = PCK_Find(app_state->picks, video->path, hit->start_s, hit->end_s);
                      B32     pick_clicked = 0;
+                     // Picked too when a pick of it was trimmed, or marked within it.
+                     for (U64 i = 0; pick_idx < 0 && hit->end_s > hit->start_s && i < app_state->picks->count; i += 1) {
+                        PCK_Pick* pick = &app_state->picks->v[i];
+                        if (pick->start_s < hit->end_s && hit->start_s < pick->end_s && Str8Match(pick->path, video->path, 0)) {
+                           pick_idx = (S64)i;
+                        }
+                     }
                      if (was_playing && hit->start_s == app_state->play_from.start_s && hit->end_s == app_state->play_from.end_s &&
                          Str8Match(video->path, app_state->play_path, 0)) {
                         row_box->background_color = UI_ThemeColor(Str8Lit("playing"), UI_ColorSlot_Background);

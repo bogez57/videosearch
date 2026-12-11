@@ -136,14 +136,16 @@ results and what they were found for (`results_arena`, `results_query`,
   search all the same, and a click on the search bar gives it the typing
   until Esc: the player stays open while the search is changed.
 - The picks (`src/picks`): each hit's row has a Pick button, which puts it
-  among them or takes it out again. The Picks button beside the search bar
+  among them or takes it out again; it is lit as picked too when a pick
+  of the same video overlaps the hit (trimmed, or a section in it). The Picks button beside the search bar
   shows them in the hits' place (`picks_open`), beside the player too, in
   folders: a search's picks are one folder, named what was searched (the
   pick's `query`). First the folders, each with how many clips and how
-  long and how many not sent yet, "Export Resolve timeline" and Remove (all
+  long and how many not sent yet, "Results" (its search in the bar again,
+  and its hits), "Export Resolve timeline" and Remove (all
   its picks); a click opens one (`picks_folder_open`, `picks_folder`): its
   picks in their order, each with Up, Down (among the folder's) and
-  Remove, a click playing one, and "< Folders", "Export Resolve timeline"
+  Remove, a click playing one, and "< Folders", "Results", "Export Resolve timeline"
   and Clear above; above the folders, "Export Resolve timeline (all)".
   "Export Resolve timeline" writes the folder's picks not sent yet (with
   Shift, all of them) as a timeline file (`PCK_Export`), named for the

@@ -206,7 +206,8 @@ videos and the models are.
   "Export Resolve timeline" writes only the picks not sent yet as a
   numbered timeline file ("laughing 2"), to import and paste onto the end
   of the timeline in Resolve; sent picks are marked with the file's number
-  (`PCK_Pick.sent`). Resolve's scripting was tried and dropped, as J
+  (`PCK_Pick.sent`). A folder's "Results" puts its search back in the
+  bar, and its hits show its picks. Resolve's scripting was tried and dropped, as J
   asked: its clips came in at the wrong times.
 - Undo (type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
