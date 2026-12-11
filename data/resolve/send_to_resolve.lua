@@ -38,16 +38,19 @@ for line in job:lines() do
 end
 job:close()
 
--- The objects in a list Resolve gives back: in its Lua they can be the
--- table's keys, with numbers for values, as well as its values.
+-- The objects in a list Resolve gives back, in order: the table has other
+-- things in it too (a count), which are left out.
 local function objects(list)
    local result = {}
+   local keys = {}
    for key, value in pairs(list or {}) do
-      if type(value) ~= "number" then
-         result[#result + 1] = value
-      elseif type(key) ~= "number" then
-         result[#result + 1] = key
+      if (type(value) == "userdata" or type(value) == "table") and type(key) == "number" then
+         keys[#keys + 1] = key
       end
+   end
+   table.sort(keys)
+   for _, key in ipairs(keys) do
+      result[#result + 1] = list[key]
    end
    return result
 end
