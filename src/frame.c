@@ -280,9 +280,23 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
    }
 }
 
+// The clip as it is goes into the picks: a section the user marked is a
+// pick at once.
+internal void
+_FR_PickSection(App_State* app_state) {
+   SRCH_Hit* clip = &app_state->play_hit;
+   app_state->play_pick = 0;
+   if (PCK_Add(app_state->picks, app_state->play_path, app_state->results_query, clip->start_s, clip->end_s, clip->best_s)) {
+      app_state->play_pick = app_state->picks->count;
+      FR_Notice(app_state, Str8Lit("A new section, in the picks. Drag its ends, or I and O, to change it."));
+   } else {
+      FR_Notice(app_state, Str8Lit("Not picked: it is among the picks already, or they are full."));
+   }
+}
+
 // A new section of the video that is open, from where it is now: the
 // clip is no longer the pick or the hit it was, which stay as they are,
-// and is picked on its own (P) once its ends are set.
+// and is a pick of its own.
 internal void
 _FR_NewSection(App_State* app_state) {
    SRCH_Hit* clip = &app_state->play_hit;
@@ -294,9 +308,8 @@ _FR_NewSection(App_State* app_state) {
       clip->start_s = Max(Min(clip->start_s, duration_s - 1.0), 0.0);
    }
    clip->best_s = clip->start_s;
-   app_state->play_pick = 0;
    app_state->play_to_end = 0;
-   FR_Notice(app_state, Str8Lit("A new section from here. Set its ends (drag, or I and O), then P picks it."));
+   _FR_PickSection(app_state);
 }
 
 // J K L: 0 stops, 1 plays, more plays that many times as fast, less than 0
@@ -2096,7 +2109,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         if (clip->end_s - clip->start_s < 0.2) {
                            clip->end_s = Min(clip->start_s + 5.0, last_s);
                         }
-                        FR_Notice(app_state, Str8Lit("A new section. Drag its ends to change it, then P picks it."));
+                        _FR_PickSection(app_state);
                      }
                   } else if (UI_Pressed(trim_signal) || UI_Dragging(trim_signal)) {
                      // Stopped while it is dragged: the picture is the frame

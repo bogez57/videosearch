@@ -38,7 +38,8 @@ results and what they were found for (`results_arena`, `results_query`,
   line shows and how many times closer (`###over_times`). With Shift a
   press and a drag on the line mark another section of the video, from
   the press to the mouse (`play_select_drag`); a click alone, five
-  seconds.
+  seconds. A section marked so, or with N or the +, is in the picks at
+  once (`_FR_PickSection`).
 - The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
   to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
   opens its first hit, stopped, with what is typed still going to the
@@ -51,7 +52,7 @@ results and what they were found for (`results_arena`, `results_query`,
   on or back.
 - Several sections of one video: N, or the + beside Pick, makes the
   clip a new section from where the video is (`_FR_NewSection`: no longer
-  the pick it was, which stays), to be set and picked on its own. The
+  the pick it was, which stays), a pick of its own at once. The
   video's other picks are green on both lines (`timeline_pick`), and a
   press on one on the whole-video line makes it the clip.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
