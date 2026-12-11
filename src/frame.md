@@ -85,7 +85,12 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   (`src/video`) at the right of the list (`###content`: the list's
   column, then `###player column`, which is there, empty, with nothing
   open too, then `###pick folders column`; 27, 55 and 18 hundredths
-  of the width), from the clip's
+  of the width to start with. The two edges between them (`###column
+  edge`, built first, so they take the press and are drawn on top) are
+  dragged to make the list or the tree wider or narrower, as the
+  editor's panels are (`list_part`, `tree_part`; not kept between runs),
+  and a double click puts one back; none is narrower than 220, 360 and
+  150 pixels by the UI's scale), from the clip's
   start. A click on another row plays that one there, and a row of the
   video that is open already only seeks in it. The close-up of the clip
   keeps what it shows after an end is dragged, so the end stays where it
@@ -168,8 +173,7 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   where it is, Up, Down (among the folder's; not while a clip is open)
   and Remove, a click playing one. What is done to them is done after
   both lists are built.
-- The list is about 3 tenths of the window's width, the player a half
-  and the tree the rest, and every row fits there: a hit's or a pick's
+- However wide the columns, every row fits: a hit's or a pick's
   name is over its times, both cut short to fit. Under 760 pixels (by the
   UI's scale) the player's buttons leave out the video's length and the
   volume's slider.

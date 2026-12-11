@@ -146,7 +146,9 @@ videos and the models are.
   audio layers here. Backspace, and typing after a click on
   the search bar, edit the search while a clip plays.
 - The player by the mouse: it is always at the right of the list (empty
-  until a clip is open), so another row's click plays that one there. A double click on
+  until a clip is open), with the pick tree at its right, and the edges
+  between the three are dragged wider or narrower as the editor's panels
+  are (type-checked, not yet tried), so another row's click plays that one there. A double click on
   the picture's left or right half skips 10 seconds; under the picture
   the clip is shown close up with its ends to drag longer or shorter,
   then the whole video as a line, then buttons: Play or Pause, 10 seconds

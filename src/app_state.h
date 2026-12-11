@@ -65,6 +65,10 @@ struct App_State {
    B32           picks_open;
    UI_ScrollRows picks_scroll;
    UI_ScrollRows pick_folders_scroll;
+   // How wide the list and the pick tree are, as parts of the window's
+   // width, from dragging the edges between the columns. 0: as they start.
+   F32 list_part;
+   F32 tree_part;
    // The tree of pick folders at the right: which folders are open in it (by
    // their name's hash), the row picked, the last press (row + 1, for double
    // clicks), and the right click menu, on a folder or a pick (+ 1).

@@ -1058,6 +1058,8 @@ _FR_BeginUI(App_State* app_state, UI_EventList* ui_events, Vec2F32 window_dim) {
        {"search", UI_ColorSlot_Border, {{0.35f, 0.45f, 0.65f, 1.00f}}},
        {"row", UI_ColorSlot_Background, UI_TRANSPARENT},                       // a list's row: the panel shows through
        {"row hot", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.07f}}},   // under the mouse
+       {"edge", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.08f}}},      // between two columns
+       {"edge hot", UI_ColorSlot_Background, {{0.35f, 0.55f, 0.95f, 0.60f}}},  // one to drag, under the mouse
        {"dim", UI_ColorSlot_Text, {{0.84f, 0.86f, 0.90f, 0.55f}}},             // hints, folders, times
        {"notice", UI_ColorSlot_Text, {{1.00f, 0.85f, 0.50f, 1.00f}}},          // FR_Notice's
        {"button", UI_ColorSlot_Border, {{1.00f, 1.00f, 1.00f, 0.16f}}},
@@ -1500,9 +1502,14 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       //- bgz: under the bars, the list, and the player at its right, empty
       // until a clip is open. A click on another row plays that one there.
       B32 was_playing = (app_state->play_video != 0);
-      F32 player_w = (F32)(S32)(window_dim.x * 0.55f);
-      F32 pick_folders_w = (F32)(S32)(window_dim.x * 0.18f);
-      F32 list_w = window_dim.x - player_w - pick_folders_w;
+      F32 min_list = 220.0f * ui;
+      F32 min_tree = 150.0f * ui;
+      F32 min_player = 360.0f * ui;
+      F32 list_part = (app_state->list_part > 0) ? app_state->list_part : 0.27f;
+      F32 tree_part = (app_state->tree_part > 0) ? app_state->tree_part : 0.18f;
+      F32 list_w = (F32)(S32)Clamp(min_list, window_dim.x * list_part, Max(window_dim.x - min_player - min_tree, min_list));
+      F32 pick_folders_w = (F32)(S32)Clamp(min_tree, window_dim.x * tree_part, Max(window_dim.x - min_player - list_w, min_tree));
+      F32 player_w = window_dim.x - list_w - pick_folders_w;
       //- bgz: the picks, in folders: each search's picks are one, named for
       // it, in the order they were first picked into.
       PCK_Picks* picks = app_state->picks;
@@ -1554,6 +1561,38 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       B32     folders_shown = 0;
       B32     picks_shown = 0;
       UI_Parent(content) {
+         //- bgz: the edges between the columns, dragged to make them wider or
+         // narrower, as the editor's panels are; a double click puts them
+         // back. Built first, so they take the press and are drawn over the
+         // columns.
+         for (U64 d = 0; d < 2; d += 1) {
+            F32 edge_x = (d == 0) ? list_w : window_dim.x - pick_folders_w;
+            F32 strip_w = (F32)(S32)(8.0f * ui);
+            UI_SetNextRect(R2F32P(edge_x - strip_w * 0.5f, 0, edge_x + strip_w * 0.5f, rows_h));
+            UI_SetNextHoverCursor(WM_Cursor_LeftRight);
+            UI_Box*   edge = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_MouseClickable, "###column edge %llu", (unsigned long long)d);
+            UI_Signal edge_signal = UI_SignalFromBox(edge);
+            if (UI_Hovering(edge_signal) || UI_Dragging(edge_signal)) {
+               edge->flags |= UI_BoxFlag_DrawBackground;
+               edge->background_color = UI_ThemeColor(Str8Lit("edge hot"), UI_ColorSlot_Background);
+            }
+            UI_SetNextRect(R2F32P(edge_x, 0, edge_x + 1.0f, rows_h));
+            UI_SetNextColorTag(Str8Lit("edge"));
+            UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###column line %llu", (unsigned long long)d);
+
+            F32* part = (d == 0) ? &app_state->list_part : &app_state->tree_part;
+            if (UI_Pressed(edge_signal)) {
+               F32 start_w = (d == 0) ? list_w : pick_folders_w;
+               UI_StoreDragStruct(&start_w);
+               if (UI_DoubleClicked(edge_signal)) {
+                  *part = 0;
+               }
+            } else if (UI_Dragging(edge_signal)) {
+               F32 w = *UI_GetDragStruct(F32) + ((d == 0) ? UI_DragDelta().x : -UI_DragDelta().x);
+               *part = Max(w, 1.0f) / window_dim.x;
+            }
+         }
+
          UI_SetNextPrefWidth(UI_Px(list_w, 1));
          UI_SetNextPrefHeight(UI_Px(rows_h, 1));
          UI_SetNextChildLayoutAxis(Axis2_Y);
