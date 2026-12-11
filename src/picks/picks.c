@@ -117,9 +117,16 @@ PCK_Clear(PCK_Picks* picks) {
 internal void
 PCK_Move(PCK_Picks* picks, U64 idx, S64 by) {
    S64 to = (S64)idx + by;
+   while (idx < picks->count && to >= 0 && to < (S64)picks->count && !Str8Match(picks->v[to].query, picks->v[idx].query, 0)) {
+      to += by;
+   }
    if (idx < picks->count && to >= 0 && to < (S64)picks->count) {
       PCK_Pick moved = picks->v[idx];
-      picks->v[idx] = picks->v[to];
+      if (to > (S64)idx) {
+         MemoryCopy(&picks->v[idx], &picks->v[idx + 1], (U64)(to - (S64)idx) * sizeof(PCK_Pick));
+      } else {
+         MemoryCopy(&picks->v[to + 1], &picks->v[to], (U64)((S64)idx - to) * sizeof(PCK_Pick));
+      }
       picks->v[to] = moved;
       _PCK_Save(picks);
    }

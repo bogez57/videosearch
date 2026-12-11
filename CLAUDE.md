@@ -199,6 +199,10 @@ videos and the models are.
   (`###jog`); on the reel it goes on across the hits. Held, the cursor
   is hidden and stays where it was pressed (`Core_WM_SetCursorHidden`,
   added to bgz's window manager here). The volume is the speaker (mute) and a small slider.
+- Pick folders (on `faster_scrub`, type-checked, not yet tried): the
+  Picks tab has a folder for each search, named what was searched (the
+  pick's `query`); a click opens it, and each folder is sent to Resolve
+  as its own timeline, named for the search, or all of them as one.
 - Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
   (`src/undo`: each step is the whole of what is edited, kept flat and

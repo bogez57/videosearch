@@ -63,6 +63,9 @@ struct App_State {
    UND_Undo*     undo; // what was edited, to step back through (src\undo)
    B32           picks_open;
    UI_ScrollRows picks_scroll;
+   B32           picks_folder_open; // a folder of them is shown, its name picks_folder: a search's picks are one
+   U8            picks_folder[APP_QUERY_CAP];
+   U64           picks_folder_size;
 
    // The search bar: what is typed, as UTF-8.
    U8  query[APP_QUERY_CAP];

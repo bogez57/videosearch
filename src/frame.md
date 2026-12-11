@@ -135,9 +135,16 @@ results and what they were found for (`results_arena`, `results_query`,
   until Esc: the player stays open while the search is changed.
 - The picks (`src/picks`): each hit's row has a Pick button, which puts it
   among them or takes it out again. The Picks button beside the search bar
-  shows them in the hits' place (`picks_open`), beside the player too, in their order, each with
-  Up, Down and Remove; a click plays one. "Send to Resolve..." asks where
-  to save (`PICK_SaveFile`) and writes them as a timeline (`PCK_Export`).
+  shows them in the hits' place (`picks_open`), beside the player too, in
+  folders: a search's picks are one folder, named what was searched (the
+  pick's `query`). First the folders, each with how many clips and how
+  long, "Send to Resolve..." and Remove (all its picks); a click opens one
+  (`picks_folder_open`, `picks_folder`): its picks in their order, each
+  with Up, Down (among the folder's) and Remove, a click playing one, and
+  "< Folders", "Send to Resolve..." and Clear above. "Send to Resolve..."
+  asks where to save (`PICK_SaveFile`, a folder's file named for its
+  search) and writes that folder's picks as a timeline (`PCK_Export`);
+  "Send all to Resolve..." above the folders writes all of them as one.
 - The Folders panel, in the list's place when `folders_open` is set (the
   Folders button beside the search bar) or there are no folders: each
   folder with how many videos it has and a Remove button, and "Add a
