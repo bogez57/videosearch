@@ -149,7 +149,8 @@ results and what they were found for (`results_arena`, `results_query`,
   Shift, all of them) as a timeline file (`PCK_Export`), named for the
   search and numbered from the second on ("laughing 2"), where Windows'
   save window (`PICK_SaveFile`) says, and marks them with that number
-  (`PCK_SetSent`, "sent in 2" on their rows). In Resolve the file is
+  (`PCK_SetSent`, "sent in 2" on their rows). With Shift it is the whole
+  folder again, unnumbered, and every pick is marked 1: the next is 2. In Resolve the file is
   imported (File, Import, Timeline) and its clips copied onto the end of
   the timeline there.
 - The Folders panel, in the list's place when `folders_open` is set (the

@@ -1820,11 +1820,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   app_state->play_pick = (U64)(PCK_Find(picks, app_state->play_path, app_state->play_hit.start_s,
                                                         app_state->play_hit.end_s) + 1);
                }
-               // The picks not sent yet (with Shift, all of them), of a folder or of
-               // all, written as a timeline file to import into Resolve and paste
-               // onto the end of the one there. Each such file is numbered: the
-               // picks in it are marked with its number. Windows' window for where
-               // to save it: the frame waits here until it is answered.
+               // The picks not sent yet, of a folder or of all, written as a timeline
+               // file to import into Resolve and paste onto the end of the one
+               // there. Each such file is numbered: the picks in it are marked with
+               // its number. With Shift, all of them, as the first timeline again,
+               // unnumbered. Windows' window for where to save it: the frame waits
+               // here until it is answered.
                if (send >= -1) {
                   B32        again = (Core_WM_GetModifiers() & WM_Modifier_Shift) != 0;
                   PCK_Picks* sent = PushArray(scratch.arena, PCK_Picks, 1);
@@ -1848,7 +1849,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         }
                      }
                   }
-                  if (batch > 1) {
+                  if (again) {
+                     batch = 1;
+                  } else if (batch > 1) {
                      name = PushStr8F(scratch.arena, "%S %u", name, batch);
                   }
                   if (sent->count == 0) {
