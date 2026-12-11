@@ -110,6 +110,7 @@ struct App_State {
    F64        play_view0_s;   // what the close-up line under the picture shows, from and to
    F64        play_view1_s;
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
+   F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none
    B32        play_close;     // the player's Close was clicked: closed at the next frame's start
    B32        play_trim_drag; // one of the clip's ends is being dragged: the close-up stays as it is
 

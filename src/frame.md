@@ -28,7 +28,9 @@ results and what they were found for (`results_arena`, `results_query`,
   (`src/video`) at the right of the list, which stays (`###content`: the
   list's column, narrower, then `###player column`), from the clip's
   start. A click on another row plays that one there, and a row of the
-  video that is open already only seeks in it; the row whose clip
+  video that is open already only seeks in it. A drag on either of the
+  player's lines stops it while the mouse is down and takes it up again
+  at the release (`play_scrub_resume`); the row whose clip
   is open is lit (`play_from`, `play_pick`). `_FR_UpdatePlaying` stops it
   at the clip's end, once (`play_to_end`), or starts it again while
   `play_loop` is on; `_FR_StopPlaying`.

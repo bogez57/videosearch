@@ -41,6 +41,9 @@
 #define _VID_SHOWN_A_SECOND 60.0
 // How long a scrub is given to get to its frame before the next one takes its place.
 #define _VID_SCRUB_WAIT_US 150000
+// How long a scrub's frame is waited for before the keyframe before it is
+// shown meanwhile. Shown sooner, every scrub would flash back to it.
+#define _VID_PREVIEW_WAIT_US 100000
 
 typedef struct _VID_Frame _VID_Frame;
 struct _VID_Frame {
@@ -617,7 +620,11 @@ VID_Update(VID_Video* video) {
    while (video->queue_count != 0) {
       _VID_Frame* frame = &video->queue[video->queue_first];
       if (video->need_frame && frame->preview) {
-         // A scrub's: shown at once, and the frame asked for still awaited.
+         // A scrub's: shown if the frame asked for is slow to come, and
+         // that frame still awaited.
+         if (video->queue_count == 1 && now_us - video->scrub_asked_us < _VID_PREVIEW_WAIT_US) {
+            break;
+         }
       } else if (video->need_frame) {
          // The first frame after a start or a seek. Stopped, or with no
          // sound to go by, it is shown at once. Playing by sound, its sound

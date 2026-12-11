@@ -44,7 +44,10 @@ they were); `VID_StepFrame` shows the next frame waiting, with no seek,
 and sound stepped past while stopped is let go; a scrub on its way is
 given `_VID_SCRUB_WAIT_US` to show its frame before the next takes its
 place, only the last time asked for meanwhile is gone to, and a scrub's
-frame is shown at once even while playing; and faster than 1x one frame
+frame is shown at once even while playing, with the keyframe before it
+shown meanwhile only when the frame is slow to come
+(`_VID_PREVIEW_WAIT_US`: shown at once, every scrub flashed back to it);
+and faster than 1x one frame
 is made into pixels for each the screen shows (`_VID_SHOWN_A_SECOND`,
 `decode_speed`).
 

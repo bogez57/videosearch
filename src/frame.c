@@ -268,6 +268,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_fps = (fps > 0) ? fps : 25.0;
       app_state->play_last_s = hit->start_s;
       app_state->play_shuttle = 1;
+      app_state->play_scrub_resume = 0;
       VID_SetSpeed(app_state->play_video, 1.0);
       if (same_video || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
@@ -1833,6 +1834,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         app_state->play_scrub_s = end_s;
                      }
                   } else if (UI_Pressed(trim_signal) || UI_Dragging(trim_signal)) {
+                     // Stopped while it is dragged: the picture is the frame
+                     // under the mouse, not what plays on from it.
+                     if (UI_Pressed(trim_signal) && app_state->play_shuttle > 0) {
+                        app_state->play_scrub_resume = app_state->play_shuttle;
+                        _FR_Shuttle(app_state, 0);
+                     }
                      // Not sought again for a mouse that has not moved: a
                      // seek throws away what the player has decoded.
                      if (UI_Pressed(trim_signal) || fabs(trim_s - app_state->play_scrub_s) > 0.5 / view_per_s) {
@@ -1840,6 +1847,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         app_state->play_scrub_s = trim_s;
                         app_state->play_to_end = 0;
                      }
+                  }
+                  if (UI_Released(trim_signal) && app_state->play_scrub_resume != 0) {
+                     _FR_Shuttle(app_state, app_state->play_scrub_resume);
+                     app_state->play_scrub_resume = 0;
                   }
                   app_state->play_trim_drag = (dragged != 0);
 
@@ -1892,6 +1903,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   }
                   UI_Signal timeline_signal = UI_SignalFromBox(timeline);
                   if (duration_s > 0 && (UI_Pressed(timeline_signal) || UI_Dragging(timeline_signal))) {
+                     if (UI_Pressed(timeline_signal) && app_state->play_shuttle > 0) {
+                        app_state->play_scrub_resume = app_state->play_shuttle;
+                        _FR_Shuttle(app_state, 0);
+                     }
                      // Not sought again for a mouse that has not moved: a seek throws
                      // away what the player has decoded.
                      F64 to_s = Clamp(0.0, (F64)((UI_Mouse().x - timeline->rect.x0 - pad) / line_w), 1.0) * duration_s;
@@ -1900,6 +1915,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         app_state->play_scrub_s = to_s;
                         app_state->play_to_end = 0;
                      }
+                  }
+                  if (UI_Released(timeline_signal) && app_state->play_scrub_resume != 0) {
+                     _FR_Shuttle(app_state, app_state->play_scrub_resume);
+                     app_state->play_scrub_resume = 0;
                   }
 
                   //- bgz: under the lines, the buttons, in the middle of their
