@@ -89,6 +89,14 @@ struct App_State {
    U64           results_search_gen;  // the search's
    SRCH_Results  results;
    UI_ScrollRows results_scroll;
+   // A pick made from the results saves them (SRCH_SaveResults), for its
+   // folder's Results to bring back as they were: results_from_file asks
+   // the next new query's results from there, and results_kept says they
+   // are, so they are not searched again until Enter or another query.
+   // results_picks: how many picks the query had when they were last saved.
+   B32           results_from_file;
+   B32           results_kept;
+   U64           results_picks;
 
    // The rows' pictures (src\thumbs).
    THM_Thumbs* thumbs;

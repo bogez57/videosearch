@@ -118,4 +118,10 @@ internal void SRCH_Forget(SRCH_Search* search);
 // query.
 internal SRCH_Results SRCH_Run(Arena* arena, SRCH_Search* search, LIB_Library* library, String8 query);
 
+// A search's results kept in a file, to be shown again as they were. The
+// videos are kept by path: on loading, a hit of a video the library no
+// longer has is left out. Load says 0 if there is no file for query.
+internal void SRCH_SaveResults(SRCH_Results* results, LIB_Library* library, String8 query, String8 file_path);
+internal B32  SRCH_LoadResults(Arena* arena, LIB_Library* library, String8 query, String8 file_path, SRCH_Results* out);
+
 #endif // SEARCH_H

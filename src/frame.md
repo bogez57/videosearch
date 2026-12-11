@@ -143,11 +143,19 @@ results and what they were found for (`results_arena`, `results_query`,
   folders: a search's picks are one folder, named what was searched (the
   pick's `query`). First the folders, each with how many clips and how
   long and how many not sent yet, "Results" (its search in the bar again,
-  and its hits), "Export Resolve timeline" and Remove (all
+  and its hits as they were when it was picked from), "Export Resolve timeline" and Remove (all
   its picks); a click opens one (`picks_folder_open`, `picks_folder`): its
   picks in their order, each with Up, Down (among the folder's) and
   Remove, a click playing one, and "< Folders", "Results", "Export Resolve timeline"
   and Clear above; above the folders, "Export Resolve timeline (all)".
+- Results kept: a pick made from the results (a query's picks more than
+  there were, `results_picks`, looked at after the UI) saves them,
+  `SRCH_SaveResults`, to `bin\local\results\` (`_FR_ResultsFile`: the
+  query's hash). A folder's "Results" sets `results_from_file`, so the
+  query's results are loaded from there (`results_kept`) and not
+  searched; they stay until another query or Enter, which searches
+  afresh. A video the library no longer has is left out of them, and
+  with no file it is searched.
   "Export Resolve timeline" writes the folder's picks not sent yet (with
   Shift, all of them) as a timeline file (`PCK_Export`), named for the
   search and numbered from the second on ("laughing 2"), where Windows'

@@ -18,7 +18,8 @@ and shows the `SRCH_Hit`s, and knows nothing of how they were found.
   loading, so `_FR_UpdateResults` searches again.
 
 `App_State` keeps the last results and what they were for (`results_query`,
-`results_library_gen`, `results_search_gen`).
+`results_library_gen`, `results_search_gen`), and whether they are ones
+kept in a file (`results_kept`).
 
 ## Functions
 
@@ -35,6 +36,13 @@ and shows the `SRCH_Hit`s, and knows nothing of how they were found.
   sound both (`by_both`). The results also say how much the query was
   about sound (`about_sound`), which `frame.c` puts in the log's line for
   each search.
+- `SRCH_SaveResults(results, library, query, file_path)` and
+  `SRCH_LoadResults(arena, library, query, file_path, out)`: results kept
+  in a text file, to show again as they were. The first line is the query
+  (a load for another query says 0), then a hit a line: start, end and
+  best in ms, score in hundred-thousandths, 1 for by_sound and 2 for
+  by_both, tab-separated, and the video's path. Loading finds each path
+  in the library and leaves out a hit whose video it no longer has.
 
 ## How it searches
 

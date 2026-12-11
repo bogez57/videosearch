@@ -372,3 +372,68 @@ SRCH_Run(Arena* arena, SRCH_Search* search, LIB_Library* library, String8 query)
    result.words_ms = words_ms;
    return result;
 }
+
+internal void
+SRCH_SaveResults(SRCH_Results* results, LIB_Library* library, String8 query, String8 file_path) {
+   Temp        scratch = ScratchBegin(0, 0);
+   String8List lines = {0};
+   Str8ListPushF(scratch.arena, &lines, "%S\n", query);
+   for (U64 i = 0; i < results->count; i += 1) {
+      SRCH_Hit* hit = &results->v[i];
+      Str8ListPushF(scratch.arena, &lines, "%llu\t%llu\t%llu\t%llu\t%u\t%S\n", (unsigned long long)(hit->start_s * 1000.0 + 0.5),
+                    (unsigned long long)(hit->end_s * 1000.0 + 0.5), (unsigned long long)(hit->best_s * 1000.0 + 0.5),
+                    (unsigned long long)(Max(hit->score, 0.0f) * 100000.0f + 0.5f), (hit->by_sound ? 1u : 0u) | (hit->by_both ? 2u : 0u),
+                    library->videos[hit->video_idx].path);
+   }
+   WriteDataToFilePath(file_path, Str8ListJoin(scratch.arena, &lines, 0));
+   ScratchEnd(scratch);
+}
+
+internal B32
+SRCH_LoadResults(Arena* arena, LIB_Library* library, String8 query, String8 file_path, SRCH_Results* out) {
+   Temp    scratch = ScratchBegin(&arena, 1);
+   String8 data = DataFromFilePath(scratch.arena, file_path);
+   U64     pos = 0;
+   String8 lines[SRCH_MAX_HITS + 1] = {0};
+   U64     line_count = 0;
+   while (pos < data.size && line_count < ArrayCount(lines)) {
+      U64 line_start = pos;
+      while (pos < data.size && data.str[pos] != '\n') pos += 1;
+      lines[line_count++] = Str8Substr(data, R1U64(line_start, pos));
+      pos += 1;
+   }
+   // The first line is the query: two queries could have the same file.
+   B32 result = (line_count != 0 && Str8Match(lines[0], query, 0));
+   if (result) {
+      MemoryZeroStruct(out);
+      out->v = PushArray(arena, SRCH_Hit, line_count);
+      for (U64 l = 1; l < line_count; l += 1) {
+         // Five numbers, then the video's path.
+         U64 numbers[5] = {0};
+         U64 at = 0;
+         for (U64 n = 0; n < 5; n += 1) {
+            while (at < lines[l].size && CharIsDigit(lines[l].str[at], 10)) {
+               numbers[n] = numbers[n] * 10 + (U64)(lines[l].str[at] - '0');
+               at += 1;
+            }
+            at += 1;
+         }
+         String8 path = Str8Skip(lines[l], at);
+         for (U64 v = 0; v < library->video_count; v += 1) {
+            if (Str8Match(library->videos[v].path, path, 0)) {
+               SRCH_Hit* hit = &out->v[out->count++];
+               hit->video_idx = v;
+               hit->start_s = (F64)numbers[0] / 1000.0;
+               hit->end_s = (F64)numbers[1] / 1000.0;
+               hit->best_s = (F64)numbers[2] / 1000.0;
+               hit->score = (F32)numbers[3] / 100000.0f;
+               hit->by_sound = (numbers[4] & 1) != 0;
+               hit->by_both = (numbers[4] & 2) != 0;
+               break;
+            }
+         }
+      }
+   }
+   ScratchEnd(scratch);
+   return result;
+}

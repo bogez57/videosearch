@@ -545,6 +545,12 @@ _FR_Input(App_State* app_state) {
    app_state->query_cursor = Min(app_state->query_cursor, app_state->query_size);
    app_state->query_mark = Min(app_state->query_mark, app_state->query_size);
 
+   // Enter searches afresh, also when the results shown are ones kept.
+   if (Core_WM_KeyPress(events, window, 0, WM_Key_Return)) {
+      app_state->results_query = Str8Zero();
+      app_state->results_kept = 0;
+   }
+
    // The search bar's keys, with Shift to select and Ctrl a word at a time.
    // Backspace always: it is no key of the player's, and the search bar
    // has the keys after it. The rest not while the keys are the player's.
@@ -811,6 +817,24 @@ _FR_Input(App_State* app_state) {
 // videos is longer than the time between two keys.
 #define _FR_SEARCH_PAUSE_US 150000
 
+internal String8
+_FR_ResultsFile(Arena* arena, String8 query) {
+   String8 folder = PushStr8F(arena, "%S\\results", FR_LocalFolder(arena));
+   if (!FilePathExists(folder)) {
+      MakeDirectory(folder);
+   }
+   return PushStr8F(arena, "%S\\%016llx.txt", folder, (unsigned long long)U64HashFromStr8(query));
+}
+
+internal U64
+_FR_PicksOf(App_State* app_state, String8 query) {
+   U64 result = 0;
+   for (U64 i = 0; i < app_state->picks->count; i += 1) {
+      result += Str8Match(app_state->picks->v[i].query, query, 0) ? 1 : 0;
+   }
+   return result;
+}
+
 // Searches again if what was typed, or the videos, are not what the results
 // are for.
 internal void
@@ -828,6 +852,13 @@ _FR_UpdateResults(App_State* app_state) {
       return;
    }
    B32     same_library = (app_state->results_library_gen == app_state->library->generation);
+   // Kept results stay; another library has its videos elsewhere in it.
+   if (same_query && app_state->results_kept) {
+      if (same_library) {
+         return;
+      }
+      app_state->results_from_file = 1;
+   }
    B32     same_search = (app_state->results_search_gen == SRCH_Generation(app_state->search));
 
    if (!same_query || !same_library || !same_search) {
@@ -835,14 +866,27 @@ _FR_UpdateResults(App_State* app_state) {
       app_state->results_query = PushStr8Copy(app_state->results_arena, query);
       app_state->results_library_gen = app_state->library->generation;
       app_state->results_search_gen = SRCH_Generation(app_state->search);
+      app_state->results_picks = _FR_PicksOf(app_state, query);
+      app_state->results_kept = 0;
+      if (app_state->results_from_file && query.size != 0) {
+         Temp scratch = ScratchBegin(&app_state->results_arena, 1);
+         app_state->results_kept = SRCH_LoadResults(app_state->results_arena, app_state->library, query,
+                                                     _FR_ResultsFile(scratch.arena, query), &app_state->results);
+         ScratchEnd(scratch);
+      }
+      app_state->results_from_file = 0;
       U64 begin_us = NowTimeUS();
-      app_state->results =
-          SRCH_Run(app_state->results_arena, app_state->search, app_state->library, app_state->results_query);
+      if (!app_state->results_kept) {
+         app_state->results =
+             SRCH_Run(app_state->results_arena, app_state->search, app_state->library, app_state->results_query);
+      }
 
       // Each search by the frames, with its best three, for seeing from the
       // log how well and how quickly it finds things.
       SRCH_Results* results = &app_state->results;
-      if (!same_query && query.size != 0 && !results->by_name) {
+      if (app_state->results_kept) {
+         LogInfoF("Brought back the %llu results kept for \"%S\"\n", (unsigned long long)results->count, query);
+      } else if (!same_query && query.size != 0 && !results->by_name) {
          Temp        scratch = ScratchBegin(0, 0);
          String8List best = {0};
          for (U64 i = 0; i < Min(results->count, 3); i += 1) {
@@ -1801,6 +1845,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   _FR_QueryReplace(app_state, name);
                   app_state->picks_open = 0;
                   app_state->folders_open = 0;
+                  app_state->results_query = Str8Zero();
+                  app_state->results_from_file = 1;
                }
                if (open_to >= 0) {
                   String8 name = folders[open_to];
@@ -2831,6 +2877,18 @@ FrameWork(App_State* app_state) {
       Core_WM_SetCursorHidden(0);
    }
    app_state->play_jog_held = 0;
+
+   // A pick from the results just made: they are saved as they are now.
+   {
+      U64 picks = _FR_PicksOf(app_state, app_state->results_query);
+      if (picks > app_state->results_picks && app_state->results.count != 0 && !app_state->results.by_name) {
+         Temp scratch = ScratchBegin(0, 0);
+         SRCH_SaveResults(&app_state->results, app_state->library, app_state->results_query,
+                          _FR_ResultsFile(scratch.arena, app_state->results_query));
+         ScratchEnd(scratch);
+      }
+      app_state->results_picks = picks;
+   }
 
    // After all that can edit: a step to undo if anything is not as it was.
    {
