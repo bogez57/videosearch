@@ -1953,6 +1953,58 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   UI_SetNextColorTag(Str8Lit("dim"));
                   UI_Label(PushStr8F(scratch.arena, "%llu hits", (unsigned long long)results->count));
                   UI_Spacer(UI_Px(pad * 0.5f, 1));
+                  B32 pick_all = 0;
+                  if (results->count != 0) {
+                     UI_SetNextPrefWidth(UI_Px((F32)(S32)(84.0f * ui), 1));
+                     UI_SetNextChildLayoutAxis(Axis2_Y);
+                     UI_Box* pick_all_column = UI_BuildBoxFromStringf(0, "###pick all column");
+                     UI_Parent(pick_all_column) {
+                        UI_Spacer(UI_Px((F32)(S32)(4.0f * ui), 1));
+                        _fr_button_icon = Str8Lit("p");
+                        pick_all = _FR_Button(Str8Lit("Pick all"), (F32)(S32)(84.0f * ui), list_title_h - (F32)(S32)(8.0f * ui),
+                                              "###pick all");
+                     }
+                     UI_Spacer(UI_Px(pad * 0.5f, 1));
+                  }
+                  // Every hit not picked yet, in the hits' order, into the
+                  // search's folder: written once, not once a hit.
+                  if (pick_all) {
+                     PCK_Pick* all = PushArray(scratch.arena, PCK_Pick, PCK_CAP);
+                     U64       count = app_state->picks->count;
+                     U64       added = 0;
+                     U64       left_out = 0;
+                     MemoryCopy(all, app_state->picks->v, count * sizeof(PCK_Pick));
+                     for (U64 i = 0; i < results->count; i += 1) {
+                        SRCH_Hit* hit = &results->v[i];
+                        String8   path = library->videos[hit->video_idx].path;
+                        if (PCK_Find(app_state->picks, path, hit->start_s, hit->end_s) < 0) {
+                           if (count < PCK_CAP) {
+                              PCK_Pick* pick = &all[count++];
+                              pick->path = path;
+                              pick->query = app_state->results_query;
+                              pick->start_s = hit->start_s;
+                              pick->end_s = hit->end_s;
+                              pick->best_s = hit->best_s;
+                              pick->sent = 0;
+                              added += 1;
+                           } else {
+                              left_out += 1;
+                           }
+                        }
+                     }
+                     if (added != 0) {
+                        PCK_Set(app_state->picks, all, count);
+                        if (app_state->play_video != 0) {
+                           app_state->play_pick = (U64)(PCK_Find(app_state->picks, app_state->play_path, app_state->play_hit.start_s,
+                                                                 app_state->play_hit.end_s) + 1);
+                        }
+                     }
+                     FR_Notice(app_state, (left_out != 0) ? PushStr8F(scratch.arena, "Picked %llu. %llu more did not fit: the picks hold %d.",
+                                                                       (unsigned long long)added, (unsigned long long)left_out, PCK_CAP)
+                                          : (added != 0) ? PushStr8F(scratch.arena, "Picked %llu, into the folder \"%S\".",
+                                                                     (unsigned long long)added, app_state->results_query)
+                                                         : Str8Lit("Every hit is picked already."));
+                  }
                }
                UI_ScrollRowsFrame rows_frame = UI_ScrollRowsBegin(&app_state->results_scroll, V2F32(list_w, Max(rows_h - list_title_h, 0)),
                                                                   (S64)results->count, row_h, 0, scroll_flags, "###hits");

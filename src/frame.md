@@ -207,7 +207,10 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   one ("SEARCH RESULTS", or "RESULTS, AS PICKED FROM" when they are kept
   ones, the query and how many), a pick folder under a green one ("PICK
   FOLDER", its name and size) on a greener background of its own
-  (`picks panel`, `picks title`, `results title`).
+  (`picks panel`, `picks title`, `results title`). The hits' title has
+  "Pick all": every hit not picked yet goes into the search's folder, in
+  the hits' order, as far as `PCK_CAP` allows, written at once
+  (`PCK_Set`), one step for Ctrl+Z.
 - The edge between the player's picture and its bar (`###bar edge`) is
   dragged up to make the bar taller (`bar_extra`; a double click puts it
   back; the picture keeps at least 80 pixels): the room goes to the
