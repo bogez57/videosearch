@@ -51,6 +51,10 @@ internal F64 VID_Position(VID_Video* video);
 internal B32  VID_IsPlaying(VID_Video* video);
 internal void VID_SetPlaying(VID_Video* video, B32 playing);
 internal void VID_Seek(VID_Video* video, F64 time_s);
+// As VID_Seek, for a time that is being dragged about: the nearest frame
+// before it that can be decoded on its own is shown at once, and the frame
+// at the time when it has been decoded up to - if no other seek comes first.
+internal void VID_Scrub(VID_Video* video, F64 time_s);
 // Whether it has played to its end and stopped there.
 internal B32  VID_HasEnded(VID_Video* video);
 

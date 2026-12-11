@@ -308,7 +308,7 @@ _FR_UpdatePlaying(App_State* app_state) {
       if (app_state->play_shuttle < 0 && now_us - app_state->play_back_us >= 100000) {
          F64 since_s = Min((F64)(now_us - app_state->play_back_us) / 1000000.0, 0.25);
          app_state->play_back_us = now_us;
-         VID_Seek(video, Max(at_s + since_s * app_state->play_shuttle, 0.0));
+         VID_Scrub(video, Max(at_s + since_s * app_state->play_shuttle, 0.0));
          app_state->play_to_end = 0;
          if (at_s <= 0) {
             app_state->play_shuttle = 0;
@@ -1818,12 +1818,16 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      if (app_state->play_shuttle != 0) {
                         _FR_Shuttle(app_state, 0);
                      }
-                     if (fabs(end_s - VID_Position(video)) > 0.03) {
-                        VID_Seek(video, end_s);
+                     if (!app_state->play_trim_drag || fabs(end_s - app_state->play_scrub_s) > 0.01) {
+                        VID_Scrub(video, end_s);
+                        app_state->play_scrub_s = end_s;
                      }
                   } else if (UI_Pressed(trim_signal) || UI_Dragging(trim_signal)) {
-                     if (UI_Pressed(trim_signal) || fabs(trim_s - VID_Position(video)) > 2.0 / view_per_s) {
-                        VID_Seek(video, trim_s);
+                     // Not sought again for a mouse that has not moved: a
+                     // seek throws away what the player has decoded.
+                     if (UI_Pressed(trim_signal) || fabs(trim_s - app_state->play_scrub_s) > 0.5 / view_per_s) {
+                        VID_Scrub(video, trim_s);
+                        app_state->play_scrub_s = trim_s;
                         app_state->play_to_end = 0;
                      }
                   }
@@ -1881,8 +1885,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      // Not sought again for a mouse that has not moved: a seek throws
                      // away what the player has decoded.
                      F64 to_s = Clamp(0.0, (F64)((UI_Mouse().x - timeline->rect.x0 - pad) / line_w), 1.0) * duration_s;
-                     if (UI_Pressed(timeline_signal) || fabs(to_s - VID_Position(video)) > 0.5) {
-                        VID_Seek(video, to_s);
+                     if (UI_Pressed(timeline_signal) || fabs(to_s - app_state->play_scrub_s) > 0.5 * duration_s / line_w) {
+                        VID_Scrub(video, to_s);
+                        app_state->play_scrub_s = to_s;
                         app_state->play_to_end = 0;
                      }
                   }

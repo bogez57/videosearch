@@ -99,5 +99,9 @@ results and what they were found for (`results_arena`, `results_query`,
 
 ## Not done yet
 
+- A drag on either of the player's lines, or of one of the clip's ends,
+  seeks with `VID_Scrub` whenever the mouse has moved (`play_scrub_s`): a
+  picture from just before is there at once, the exact frame when the
+  mouse rests.
 - Backwards is a jump back every tenth of a second, not smooth, and no
   sound is heard at any speed but 1.

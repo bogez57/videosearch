@@ -156,6 +156,10 @@ videos and the models are.
   with Shift or the mouse, a word at a time with Ctrl, and copy, cut and
   paste (`_FR_QueryReplace`, `_FR_QueryStep`). The player stays open
   while the search is changed.
+- Scrubbing: a drag on the player's lines shows at once the keyframe
+  before where the mouse is and then the exact frame (`VID_Scrub`), and
+  no seek makes the frames it passes over into pixels any more
+  (`VID_DecoderNextFrameIfFrom`). Not measured: J's PC has the videos.
 - This container can check that `frame.c` and the other files that are
   not Windows' own parse and type-check: `clang -fsyntax-only
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include

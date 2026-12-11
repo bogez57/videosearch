@@ -41,6 +41,7 @@ typedef struct _VID_Frame _VID_Frame;
 struct _VID_Frame {
    U8* pixels; // the video's size, RGBA: on the video's arena
    F64 time_s;
+   B32 preview; // from before the time sought (VID_Scrub): shown until the frame asked for is there
 };
 
 // How much sound waits, at most, and how much the decode thread keeps
@@ -68,6 +69,7 @@ struct VID_Video {
    B32        quit;
    U64        seek_serial; // goes up with every seek asked for
    F64        seek_time_s;
+   B32        seek_preview; // the seek is VID_Scrub's
    B32        at_end; // the decoder has no more frames, since the last seek
 
    // Sound, if has_sound. The ring holds ring_count frames of it (a left
@@ -158,8 +160,9 @@ _VID_DecodeThread(void* p) {
    VID_Video* video = (VID_Video*)p;
    SetThreadNameF("video decode");
 
-   U64 serial = 0;      // the seek this thread is on
-   F64 skip_before = 0; // frames and sound from before this are thrown away
+   U64 serial = 0;       // the seek this thread is on
+   F64 skip_before = 0;  // frames and sound from before this are thrown away
+   B32 want_preview = 0; // but the first frame decoded after the seek is shown meanwhile
 
    for (;;) {
       //- bgz: wait until there is something to do, and choose what
@@ -192,6 +195,7 @@ _VID_DecodeThread(void* p) {
          if (video->seek_serial != serial) {
             serial = video->seek_serial;
             seek_time_s = video->seek_time_s;
+            want_preview = video->seek_preview;
             do_seek = 1;
             do_sound = 0;
             video->queue_count = 0;
@@ -250,13 +254,19 @@ _VID_DecodeThread(void* p) {
          MutexDrop(video->mutex);
       } else {
          //- bgz: decode one frame
-         F64 time_s = 0;
-         B32 got_frame = VID_DecoderNextFrame(video->decoder, pixels, &time_s);
-
          // Half a frame's leeway: the frame that is showing at the time
-         // asked for began a little before it.
+         // asked for began a little before it. A frame from before that is
+         // not made into pixels - but for the first after a scrub's seek,
+         // the keyframe before the time, which is shown until the frame
+         // asked for has been decoded up to.
+         F64 time_s = 0;
+         B32 skipped = 0;
          F64 frame_s = (video->info.frames_per_second > 0) ? 1.0 / video->info.frames_per_second : 0.04;
-         if (got_frame && time_s + frame_s * 0.5 < skip_before) {
+         F64 from_s = skip_before - frame_s * 0.5;
+         B32 got_frame = VID_DecoderNextFrameIfFrom(video->decoder, want_preview ? -1.0 : from_s, pixels, &time_s, &skipped);
+         B32 is_preview = (got_frame && want_preview && time_s < from_s);
+         want_preview = 0;
+         if (got_frame && skipped) {
             continue;
          }
 
@@ -268,6 +278,7 @@ _VID_DecodeThread(void* p) {
                // seen would have changed seek_serial, so the place is still
                // the one written to.
                video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].time_s = time_s;
+               video->queue[(video->queue_first + video->queue_count) % _VID_QUEUE_CAP].preview = is_preview;
                video->queue_count += 1;
             } else {
                video->at_end = 1;
@@ -417,7 +428,7 @@ VID_SetSpeed(VID_Video* video, F64 speed) {
 }
 
 internal void
-VID_Seek(VID_Video* video, F64 time_s) {
+_VID_SeekTo(VID_Video* video, F64 time_s, B32 preview) {
    if (video->info.duration_s > 0) {
       time_s = Min(time_s, video->info.duration_s);
    }
@@ -426,6 +437,7 @@ VID_Seek(VID_Video* video, F64 time_s) {
    MutexTake(video->mutex);
    video->seek_serial += 1;
    video->seek_time_s = time_s;
+   video->seek_preview = preview;
    // What waits is from before the seek: never shown.
    video->queue_count = 0;
    video->at_end = 0;
@@ -439,6 +451,16 @@ VID_Seek(VID_Video* video, F64 time_s) {
    video->position_s = time_s;
    video->need_frame = 1;
    video->ended = 0;
+}
+
+internal void
+VID_Seek(VID_Video* video, F64 time_s) {
+   _VID_SeekTo(video, time_s, 0);
+}
+
+internal void
+VID_Scrub(VID_Video* video, F64 time_s) {
+   _VID_SeekTo(video, time_s, 1);
 }
 
 internal void
@@ -512,7 +534,9 @@ VID_Update(VID_Video* video) {
    U8* due = 0;
    while (video->queue_count != 0) {
       _VID_Frame* frame = &video->queue[video->queue_first];
-      if (video->need_frame) {
+      if (video->need_frame && frame->preview) {
+         // A scrub's: shown at once, and the frame asked for still awaited.
+      } else if (video->need_frame) {
          // The first frame after a start or a seek. Stopped, or with no
          // sound to go by, it is shown at once. Playing by sound, its sound
          // has started (below) and it is shown when that is heard: the
@@ -525,7 +549,7 @@ VID_Update(VID_Video* video) {
          break;
       }
       due = frame->pixels;
-      if (video->need_frame) {
+      if (video->need_frame && !frame->preview) {
          video->need_frame = 0;
          // From the frame there is: a seek lands on a frame, not between
          // two. Or from what is heard, which has reached it.

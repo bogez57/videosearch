@@ -50,6 +50,11 @@ internal B32 VID_DecoderNextFrame(VID_Decoder* decoder, U8* pixels, F64* time_s_
 // into pixels.
 internal B32 VID_DecoderNextFrameFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out);
 
+// Decodes the next frame, and makes it into pixels only if it is at or
+// after from_s: one from before it is let go, and skipped_out says so. One
+// frame a call, for a caller that may be told to stop between two.
+internal B32 VID_DecoderNextFrameIfFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out, B32* skipped_out);
+
 // Decodes the next of the video's sound into samples: up to frame_cap
 // frames, each a left and a right F32. Returns how many, and time_s_out gets
 // when the first of them is heard, on the same clock as the frames' times. 0

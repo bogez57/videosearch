@@ -671,6 +671,21 @@ VID_DecoderNextFrameFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time
    return result;
 }
 
+internal B32
+VID_DecoderNextFrameIfFrom(VID_Decoder* decoder, F64 from_s, U8* pixels, F64* time_s_out, B32* skipped_out) {
+   B32 result = _VID_DecodeFrame(decoder, time_s_out);
+   *skipped_out = 0;
+   if (result) {
+      if (*time_s_out >= from_s) {
+         result = _VID_ConvertFrame(decoder, pixels);
+      } else {
+         av_frame_unref(decoder->frame);
+         *skipped_out = 1;
+      }
+   }
+   return result;
+}
+
 // A frame of the file's sound, just decoded, into sound_pending as two
 // channels of F32 at the rate given out.
 internal void

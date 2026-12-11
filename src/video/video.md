@@ -16,7 +16,12 @@ size, frame rate, length, sound and timecode - with nothing decoded).
 What was there behaves as it did. Added here since: the player
 plays faster or slower (`VID_SetSpeed`: by the computer's clock, not heard,
 and the sound the clock passes let go), and the mixer has a volume
-(`AUD_SetVolume`).
+(`AUD_SetVolume`). And for a time dragged about, `VID_Scrub`: a seek whose
+first decoded frame - the keyframe before the time - is shown at once
+(`_VID_Frame.preview`), and the frame at the time when it has been decoded
+up to, if no other seek comes first. After any seek the frames from before
+the time are no longer made into pixels (`VID_DecoderNextFrameIfFrom`, one
+frame a call so that a new seek is seen between two).
 
 ## Used by
 
