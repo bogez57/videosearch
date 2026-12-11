@@ -46,8 +46,9 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
 - The jog (`###jog`), beside the 10 second buttons, as Resolve's: a
   little ball between < and >. A press on any of it stops the video, and
   a drag sideways from there goes a frame for every 5 pixels
-  (`play_jog_px`, `play_jog_frames`, sought with `VID_Scrub` when the
-  frame changes). Where it has gone to (`play_jog_s`) moves by each new
+  (`play_jog_px`, `play_jog_frames`): one frame on is `VID_StepFrame`,
+  any other step an exact `VID_Seek` - not `VID_Scrub`, whose keyframe,
+  shown first, flashed back between the frames. Where it has gone to (`play_jog_s`) moves by each new
   frame at the rate of the video open then, so going on into a clip of
   another rate does not move what came before. While it is held the cursor is hidden and put
   back each frame where it was pressed (`Core_WM_SetCursorHidden`,

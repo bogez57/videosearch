@@ -2601,7 +2601,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            if (frames != app_state->play_jog_frames) {
                               // Each step in the frames of the video it is in then: the
                               // reel's clips can be at different rates.
+                              // One frame on is the frame after the one showing, at once;
+                              // anything else an exact seek. Not a scrub: its keyframe,
+                              // shown first, would flash back between the frames.
                               F64 end_s = jog_reel ? reel_s : Max(duration_s, 0.0);
+                              B32 one_on = (frames - app_state->play_jog_frames == 1);
                               app_state->play_jog_s = Clamp(0.0, app_state->play_jog_s + (F64)(frames - app_state->play_jog_frames) / app_state->play_fps, end_s);
                               app_state->play_jog_frames = frames;
                               if (jog_reel) {
@@ -2619,14 +2623,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                     app_state->play_reel_go = (U64)to_idx + 1;
                                     app_state->play_reel_go_s = to_s;
                                     app_state->play_reel_go_play = 0;
+                                 } else if (one_on) {
+                                    VID_StepFrame(video);
                                  } else {
-                                    VID_Scrub(video, to_s);
-                                    app_state->play_scrub_s = to_s;
+                                    VID_Seek(video, to_s);
                                  }
+                              } else if (one_on) {
+                                 VID_StepFrame(video);
                               } else {
-                                 F64 to_s = app_state->play_jog_s;
-                                 VID_Scrub(video, to_s);
-                                 app_state->play_scrub_s = to_s;
+                                 VID_Seek(video, app_state->play_jog_s);
                               }
                            }
                         }
