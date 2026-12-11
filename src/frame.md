@@ -41,10 +41,16 @@ results and what they were found for (`results_arena`, `results_query`,
   while an end is dragged, `play_trim_drag`); the whole video as a line
   (`###timeline`: the clip, the search's other clips in the same video,
   where it is now, a press or a drag seeks); and the buttons
-  (`###player_controls`): Play or Pause, 10 seconds back and on, the
-  time, how fast, Loop, Mute, Pick (the clip as it is now, trimmed) and
-  Close (`play_close`: at the next frame's start, since this frame still
-  draws the picture). `_fr_button_on` makes the next `_FR_Button` lit.
+  (`###player_controls`), with the icon font's pictures: play or pause,
+  10 seconds back and on, the time, how fast, loop, the volume (quieter,
+  how loud - a click mutes -, louder), Pick (the clip as it is now,
+  trimmed) and close (`play_close`: at the next frame's start, since this
+  frame still draws the picture). The two lines and the buttons are on a
+  bar of their own colour (`###player bar`). `_fr_button_on` makes the
+  next `_FR_Button` lit, `_fr_button_icon` gives it a picture.
+- The tabs beside the search bar: Results, Picks and Folders, the one
+  the list is in lit; a click on another goes there (Folders closes the
+  player), so does Esc back to Results.
 - The player's keys, while a clip is open: Space pauses and plays; J K L
   shuttle (`_FR_Shuttle`, `play_shuttle`): L plays and again twice as
   fast up to 8 (`VID_SetSpeed`, not heard above 1), J the same backwards

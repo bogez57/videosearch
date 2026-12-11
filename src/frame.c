@@ -845,8 +845,10 @@ _FR_DrawUITree(App_State* app_state) {
 // A button: a box with its words in the middle, lighter under the mouse.
 // Whether it was clicked. The key is the box's own, not what it shows.
 // _fr_button_on, set before it, makes the next one lit: something that is
-// on, or the button that matters most.
-global B32 _fr_button_on = 0;
+// on, or the button that matters most. _fr_button_icon, set before it, is a
+// character of the icon font shown before the next one's words, or alone.
+global B32     _fr_button_on = 0;
+global String8 _fr_button_icon = {0};
 
 internal B32
 _FR_Button(String8 text, F32 width, F32 height, char* key_fmt, ...) {
@@ -863,10 +865,21 @@ _FR_Button(String8 text, F32 width, F32 height, char* key_fmt, ...) {
    UI_Box* box = UI_BuildBoxFromString(UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder, key);
    UI_Parent(box) UI_PrefHeight(UI_Pct(1, 1)) {
       UI_Spacer(UI_Pct(1, 0));
-      UI_SetNextPrefWidth(UI_TextDim(1, 1));
-      UI_Label(text);
+      if (_fr_button_icon.size != 0) {
+         UI_SetNextFont(UI_IconFont());
+         UI_SetNextPrefWidth(UI_TextDim(1, 1));
+         UI_Label(_fr_button_icon);
+         if (text.size != 0) {
+            UI_Spacer(UI_Px((F32)(S32)(height * 0.2f), 1));
+         }
+      }
+      if (text.size != 0) {
+         UI_SetNextPrefWidth(UI_TextDim(1, 1));
+         UI_Label(text);
+      }
       UI_Spacer(UI_Pct(1, 0));
    }
+   _fr_button_icon = Str8Zero();
    UI_Signal signal = UI_SignalFromBox(box);
    for EachEnumVal(Corner, corner) {
       box->corner_radii[corner] = (F32)(S32)(height * 0.18f);
@@ -924,9 +937,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       UI_Box* search_row = UI_BuildBoxFromStringf(0, "###search row");
       UI_Parent(search_row) {
          UI_Spacer(UI_Px(pad, 1));
-         F32 folders_w = (F32)(S32)(110.0f * ui);
+         F32 folders_w = (F32)(S32)(120.0f * ui);
          F32 picks_w = (F32)(S32)(130.0f * ui);
-         UI_SetNextPrefWidth(UI_Px(Max(window_dim.x - pad * 4.0f - folders_w - picks_w, 0), 1));
+         F32 results_w = (F32)(S32)(150.0f * ui);
+         F32 tab_gap = (F32)(S32)(6.0f * ui);
+         UI_SetNextPrefWidth(UI_Px(Max(window_dim.x - pad * 3.0f - tab_gap * 2.0f - folders_w - picks_w - results_w, 0), 1));
          UI_SetNextPrefHeight(UI_Px(search_h - pad, 1));
          UI_SetNextChildLayoutAxis(Axis2_X);
          UI_SetNextColorTag(Str8Lit("search"));
@@ -958,17 +973,35 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             app_state->search_focused = 1;
             app_state->search_caret_us = NowTimeUS();
          }
+         // The three places the list can be, as tabs: the one it is in
+         // is lit, and a click on another goes there.
+         B32 on_folders = (app_state->play_video == 0 && (app_state->folders_open || library->folders.node_count == 0));
+         B32 on_picks = (!on_folders && app_state->picks_open);
          UI_Spacer(UI_Px(pad, 1));
+         _fr_button_on = (!on_folders && !on_picks);
+         _fr_button_icon = Str8Lit("N");
+         if (_FR_Button((app_state->results_query.size != 0)
+                            ? PushStr8F(scratch.arena, "Results (%llu)", (unsigned long long)results->count)
+                            : Str8Lit("Results"),
+                        results_w, search_h - pad, "###results button")) {
+            app_state->picks_open = 0;
+            app_state->folders_open = 0;
+         }
+         UI_Spacer(UI_Px(tab_gap, 1));
+         _fr_button_on = on_picks;
+         _fr_button_icon = Str8Lit("p");
          if (_FR_Button(PushStr8F(scratch.arena, "Picks (%llu)", (unsigned long long)app_state->picks->count), picks_w,
                         search_h - pad, "###picks button")) {
             app_state->search_focused = 0;
-            app_state->picks_open = !app_state->picks_open;
+            app_state->picks_open = 1;
             app_state->folders_open = 0;
          }
-         UI_Spacer(UI_Px(pad, 1));
+         UI_Spacer(UI_Px(tab_gap, 1));
+         _fr_button_on = on_folders;
+         _fr_button_icon = Str8Lit("C");
          if (_FR_Button(Str8Lit("Folders"), folders_w, search_h - pad, "###folders button")) {
             app_state->search_focused = 0;
-            app_state->folders_open = !app_state->folders_open;
+            app_state->folders_open = 1;
             app_state->picks_open = 0;
             _FR_StopPlaying(app_state);
          }
@@ -1514,156 +1547,91 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   }
                }
 
-               //- bgz: under it, the clip close up: the clip with as much of
-               // the video again on either side of it, its two ends handles
-               // that are dragged to make it longer or shorter, and where it
-               // is now. A press or a drag anywhere else on it goes there.
-               // What it shows stays as it is while an end is dragged.
-               B32 has_clip = (clip->end_s > clip->start_s);
-               F64 last_s = (duration_s > 0) ? duration_s : 1000000.0;
-               if (!app_state->play_trim_drag) {
-                  F64 margin = Max(clip->end_s - clip->start_s, 10.0);
-                  app_state->play_view0_s = has_clip ? Max(clip->start_s - margin, 0.0) : 0;
-                  app_state->play_view1_s = has_clip ? Min(clip->end_s + margin, last_s) : Max(duration_s, 1.0);
-               }
-               F64 view0_s = app_state->play_view0_s;
-               F64 view1_s = Max(app_state->play_view1_s, view0_s + 0.1);
-               F32 view_per_s = line_w / (F32)(view1_s - view0_s);
-               S32 dragged = 0; // 1: the clip's start, 2: its end
-
+               //- bgz: under the picture, a bar of its own colour with the
+               // two lines and the buttons.
                UI_SetNextPrefWidth(UI_Px(player_w, 1));
-               UI_SetNextPrefHeight(UI_Px(trim_h, 1));
-               UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###trim");
-               UI_Parent(trim) {
-                  F32 line_h = (F32)(S32)(8.0f * ui);
-                  F32 clip_h = (F32)(S32)(22.0f * ui);
-                  F32 handle_w = Max((F32)(S32)(9.0f * ui), 6.0f);
-                  F32 mid = (F32)(S32)(trim_h * 0.5f);
+               UI_SetNextPrefHeight(UI_Px(trim_h + timeline_h + controls_h, 1));
+               UI_SetNextChildLayoutAxis(Axis2_Y);
+               UI_SetNextColorTag(Str8Lit("panel_bar"));
+               UI_Box* player_bar = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground, "###player bar");
+               UI_Parent(player_bar) {
+                  //- bgz: under it, the clip close up: the clip with as much of
+                  // the video again on either side of it, its two ends handles
+                  // that are dragged to make it longer or shorter, and where it
+                  // is now. A press or a drag anywhere else on it goes there.
+                  // What it shows stays as it is while an end is dragged.
+                  B32 has_clip = (clip->end_s > clip->start_s);
+                  F64 last_s = (duration_s > 0) ? duration_s : 1000000.0;
+                  if (!app_state->play_trim_drag) {
+                     F64 margin = Max(clip->end_s - clip->start_s, 10.0);
+                     app_state->play_view0_s = has_clip ? Max(clip->start_s - margin, 0.0) : 0;
+                     app_state->play_view1_s = has_clip ? Min(clip->end_s + margin, last_s) : Max(duration_s, 1.0);
+                  }
+                  F64 view0_s = app_state->play_view0_s;
+                  F64 view1_s = Max(app_state->play_view1_s, view0_s + 0.1);
+                  F32 view_per_s = line_w / (F32)(view1_s - view0_s);
+                  S32 dragged = 0; // 1: the clip's start, 2: its end
 
-                  // The last built is drawn first (_FR_DrawUITree), so what is
-                  // on top is built first: the ends, where it is now, the
-                  // clip, the other clips, the line.
-                  if (has_clip) {
-                     for (S32 end = 0; end < 2; end += 1) {
-                        F32 x = pad + (F32)(((end == 0) ? clip->start_s : clip->end_s) - view0_s) * view_per_s;
-                        UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, trim_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, trim_h - 3.0f));
-                        UI_SetNextColorTag(Str8Lit("trim_handle"));
-                        UI_Box*   handle = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground,
-                                                                  "###trim handle %d", end);
-                        UI_Signal handle_signal = UI_SignalFromBox(handle);
-                        for EachEnumVal(Corner, corner) {
-                           handle->corner_radii[corner] = 3.0f;
-                        }
-                        if (UI_Hovering(handle_signal) || UI_Dragging(handle_signal)) {
-                           handle->background_color = UI_ThemeColor(Str8Lit("trim_handle hot"), UI_ColorSlot_Background);
-                        }
-                        if (UI_Dragging(handle_signal)) {
-                           dragged = end + 1;
+                  UI_SetNextPrefWidth(UI_Px(player_w, 1));
+                  UI_SetNextPrefHeight(UI_Px(trim_h, 1));
+                  UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###trim");
+                  UI_Parent(trim) {
+                     F32 line_h = (F32)(S32)(8.0f * ui);
+                     F32 clip_h = (F32)(S32)(22.0f * ui);
+                     F32 handle_w = Max((F32)(S32)(9.0f * ui), 6.0f);
+                     F32 mid = (F32)(S32)(trim_h * 0.5f);
+
+                     // The last built is drawn first (_FR_DrawUITree), so what is
+                     // on top is built first: the ends, where it is now, the
+                     // clip, the other clips, the line.
+                     if (has_clip) {
+                        for (S32 end = 0; end < 2; end += 1) {
+                           F32 x = pad + (F32)(((end == 0) ? clip->start_s : clip->end_s) - view0_s) * view_per_s;
+                           UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, trim_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, trim_h - 3.0f));
+                           UI_SetNextColorTag(Str8Lit("trim_handle"));
+                           UI_Box*   handle = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground,
+                                                                     "###trim handle %d", end);
+                           UI_Signal handle_signal = UI_SignalFromBox(handle);
+                           for EachEnumVal(Corner, corner) {
+                              handle->corner_radii[corner] = 3.0f;
+                           }
+                           if (UI_Hovering(handle_signal) || UI_Dragging(handle_signal)) {
+                              handle->background_color = UI_ThemeColor(Str8Lit("trim_handle hot"), UI_ColorSlot_Background);
+                           }
+                           if (UI_Dragging(handle_signal)) {
+                              dragged = end + 1;
+                           }
                         }
                      }
-                  }
 
-                  F64 at_s = VID_Position(video);
-                  if (at_s >= view0_s && at_s <= view1_s) {
-                     F32 now_x = pad + (F32)(at_s - view0_s) * view_per_s;
-                     F32 now_w = Max((F32)(S32)(2.0f * ui), 2.0f);
-                     UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 1.0f, now_x + now_w * 0.5f, trim_h - 1.0f));
-                     UI_SetNextColorTag(Str8Lit("timeline_now"));
-                     UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_now");
-                  }
-
-                  if (has_clip) {
-                     F32 x0 = pad + (F32)(clip->start_s - view0_s) * view_per_s;
-                     F32 x1 = pad + (F32)(clip->end_s - view0_s) * view_per_s;
-                     UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, x1, mid + clip_h * 0.5f));
-                     UI_SetNextColorTag(Str8Lit("timeline_clip"));
-                     UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_clip");
-                  }
-
-                  if (app_state->results_library_gen == library->generation) {
-                     for (U64 i = 0; i < results->count; i += 1) {
-                        SRCH_Hit* other = &results->v[i];
-                        B32       is_played = (other->start_s < clip->end_s && clip->start_s < other->end_s);
-                        if (other->end_s > other->start_s && !is_played && other->start_s < view1_s && other->end_s > view0_s &&
-                            Str8Match(library->videos[other->video_idx].path, app_state->play_path, 0)) {
-                           F32 x0 = pad + (F32)(Max(other->start_s, view0_s) - view0_s) * view_per_s;
-                           F32 x1 = pad + (F32)(Min(other->end_s, view1_s) - view0_s) * view_per_s;
-                           UI_SetNextRect(R2F32P(x0, mid - line_h * 0.5f, Max(x1, x0 + 2.0f), mid + line_h * 0.5f));
-                           UI_SetNextColorTag(Str8Lit("timeline_other"));
-                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_other %llu",
-                                                  (unsigned long long)i);
-                        }
+                     F64 at_s = VID_Position(video);
+                     if (at_s >= view0_s && at_s <= view1_s) {
+                        F32 now_x = pad + (F32)(at_s - view0_s) * view_per_s;
+                        F32 now_w = Max((F32)(S32)(2.0f * ui), 2.0f);
+                        UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 1.0f, now_x + now_w * 0.5f, trim_h - 1.0f));
+                        UI_SetNextColorTag(Str8Lit("timeline_now"));
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_now");
                      }
-                  }
-
-                  UI_SetNextRect(R2F32P(pad, mid - line_h * 0.5f, pad + line_w, mid + line_h * 0.5f));
-                  UI_SetNextColorTag(Str8Lit("timeline"));
-                  UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_line");
-               }
-               UI_Signal trim_signal = UI_SignalFromBox(trim);
-               F64       trim_s = Clamp(view0_s, view0_s + (F64)((UI_Mouse().x - trim->rect.x0 - pad) / view_per_s), view1_s);
-               if (dragged != 0) {
-                  // The end goes where the mouse is, and the picture with it,
-                  // stopped: what is seen is the frame the clip will start or
-                  // end on.
-                  if (dragged == 1) {
-                     clip->start_s = Max(Min(trim_s, clip->end_s - 0.1), 0.0);
-                  } else {
-                     clip->end_s = Min(Max(trim_s, clip->start_s + 0.1), last_s);
-                  }
-                  trimmed = 1;
-                  F64 end_s = (dragged == 1) ? clip->start_s : clip->end_s;
-                  if (app_state->play_shuttle != 0) {
-                     _FR_Shuttle(app_state, 0);
-                  }
-                  if (fabs(end_s - VID_Position(video)) > 0.03) {
-                     VID_Seek(video, end_s);
-                  }
-               } else if (UI_Pressed(trim_signal) || UI_Dragging(trim_signal)) {
-                  if (UI_Pressed(trim_signal) || fabs(trim_s - VID_Position(video)) > 2.0 / view_per_s) {
-                     VID_Seek(video, trim_s);
-                     app_state->play_to_end = 0;
-                  }
-               }
-               app_state->play_trim_drag = (dragged != 0);
-
-               //- bgz: under that, the whole video as a line: the clip played
-               // on it, the search's other clips in the same video, and where
-               // it is now. A press or a drag on it goes there.
-               UI_SetNextPrefWidth(UI_Px(player_w, 1));
-               UI_SetNextPrefHeight(UI_Px(timeline_h, 1));
-               UI_Box* timeline = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###timeline");
-               if (duration_s > 0) {
-                  F32 line_h = (F32)(S32)(4.0f * ui);
-                  F32 clip_h = (F32)(S32)(10.0f * ui);
-                  F32 mid = (F32)(S32)(timeline_h * 0.5f);
-                  F32 per_s = line_w / (F32)duration_s;
-                  UI_Parent(timeline) {
-                     F32 now_x = pad + (F32)Clamp(0.0, VID_Position(video), duration_s) * per_s;
-                     F32 now_w = Max((F32)(S32)(2.0f * ui), 2.0f);
-                     UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 2.0f, now_x + now_w * 0.5f, timeline_h - 2.0f));
-                     UI_SetNextColorTag(Str8Lit("timeline_now"));
-                     UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_now");
 
                      if (has_clip) {
-                        F32 x0 = pad + (F32)Min(clip->start_s, duration_s) * per_s;
-                        F32 x1 = Max(pad + (F32)Min(clip->end_s, duration_s) * per_s, x0 + (F32)(S32)(6.0f * ui));
+                        F32 x0 = pad + (F32)(clip->start_s - view0_s) * view_per_s;
+                        F32 x1 = pad + (F32)(clip->end_s - view0_s) * view_per_s;
                         UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, x1, mid + clip_h * 0.5f));
                         UI_SetNextColorTag(Str8Lit("timeline_clip"));
-                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_clip");
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_clip");
                      }
 
                      if (app_state->results_library_gen == library->generation) {
                         for (U64 i = 0; i < results->count; i += 1) {
                            SRCH_Hit* other = &results->v[i];
                            B32       is_played = (other->start_s < clip->end_s && clip->start_s < other->end_s);
-                           if (other->end_s > other->start_s && !is_played &&
+                           if (other->end_s > other->start_s && !is_played && other->start_s < view1_s && other->end_s > view0_s &&
                                Str8Match(library->videos[other->video_idx].path, app_state->play_path, 0)) {
-                              F32 x0 = pad + (F32)Min(other->start_s, duration_s) * per_s;
-                              F32 x1 = Max(pad + (F32)Min(other->end_s, duration_s) * per_s, x0 + 2.0f);
-                              UI_SetNextRect(R2F32P(x0, mid - line_h * 0.5f, x1, mid + line_h * 0.5f));
+                              F32 x0 = pad + (F32)(Max(other->start_s, view0_s) - view0_s) * view_per_s;
+                              F32 x1 = pad + (F32)(Min(other->end_s, view1_s) - view0_s) * view_per_s;
+                              UI_SetNextRect(R2F32P(x0, mid - line_h * 0.5f, Max(x1, x0 + 2.0f), mid + line_h * 0.5f));
                               UI_SetNextColorTag(Str8Lit("timeline_other"));
-                              UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_other %llu",
+                              UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_other %llu",
                                                      (unsigned long long)i);
                            }
                         }
@@ -1671,96 +1639,196 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
 
                      UI_SetNextRect(R2F32P(pad, mid - line_h * 0.5f, pad + line_w, mid + line_h * 0.5f));
                      UI_SetNextColorTag(Str8Lit("timeline"));
-                     UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_line");
+                     UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_line");
                   }
-               }
-               UI_Signal timeline_signal = UI_SignalFromBox(timeline);
-               if (duration_s > 0 && (UI_Pressed(timeline_signal) || UI_Dragging(timeline_signal))) {
-                  // Not sought again for a mouse that has not moved: a seek throws
-                  // away what the player has decoded.
-                  F64 to_s = Clamp(0.0, (F64)((UI_Mouse().x - timeline->rect.x0 - pad) / line_w), 1.0) * duration_s;
-                  if (UI_Pressed(timeline_signal) || fabs(to_s - VID_Position(video)) > 0.5) {
-                     VID_Seek(video, to_s);
-                     app_state->play_to_end = 0;
-                  }
-               }
-
-               //- bgz: under the lines, the buttons, in the middle of their
-               // row's height: play or pause, 10 seconds back and on, the
-               // time; and at the right how fast, loop, mute, pick and close.
-               F32 button_h = (F32)(S32)(30.0f * ui);
-               F32 gap = (F32)(S32)(6.0f * ui);
-               UI_Spacer(UI_Px((controls_h - button_h) * 0.5f, 1));
-               UI_SetNextPrefWidth(UI_Px(player_w, 1));
-               UI_SetNextPrefHeight(UI_Px(button_h, 1));
-               UI_SetNextChildLayoutAxis(Axis2_X);
-               UI_Box* controls = UI_BuildBoxFromStringf(0, "###player_controls");
-               UI_Parent(controls) UI_PrefHeight(UI_Pct(1, 1)) {
-                  B32 going = (VID_IsPlaying(video) || app_state->play_shuttle < 0);
-                  F64 shuttle = app_state->play_shuttle;
-                  UI_Spacer(UI_Px(pad, 1));
-                  _fr_button_on = 1;
-                  if (_FR_Button(going ? Str8Lit("Pause") : Str8Lit("Play"), (F32)(S32)(76.0f * ui), button_h, "###play button")) {
-                     _FR_Shuttle(app_state, going ? 0 : 1);
-                  }
-                  F64 skip_s = 0;
-                  UI_Spacer(UI_Px(gap, 1));
-                  if (_FR_Button(Str8Lit("-10"), (F32)(S32)(48.0f * ui), button_h, "###back button")) {
-                     skip_s = -10.0;
-                  }
-                  UI_Spacer(UI_Px(gap, 1));
-                  if (_FR_Button(Str8Lit("+10"), (F32)(S32)(48.0f * ui), button_h, "###on button")) {
-                     skip_s = 10.0;
-                  }
-                  if (skip_s != 0) {
-                     VID_Seek(video, Max(VID_Position(video) + skip_s, 0.0));
-                     app_state->play_to_end = 0;
-                  }
-                  UI_Spacer(UI_Px(pad * 0.75f, 1));
-                  UI_SetNextPrefWidth(UI_TextDim(1, 1));
-                  UI_Label(_FR_Clock(scratch.arena, VID_Position(video)));
-                  UI_SetNextPrefWidth(UI_TextDim(1, 1));
-                  UI_SetNextColorTag(Str8Lit("dim"));
-                  UI_Label(PushStr8F(scratch.arena, " / %S", _FR_Clock(scratch.arena, duration_s)));
-                  UI_Spacer(UI_Pct(1, 0));
-
-                  // How fast: a click doubles it, and from 8 it is 1 again.
-                  _fr_button_on = (shuttle > 1);
-                  if (_FR_Button((shuttle > 1) ? PushStr8F(scratch.arena, "%.0fx", shuttle) : Str8Lit("1x"), (F32)(S32)(44.0f * ui),
-                                 button_h, "###speed button")) {
-                     _FR_Shuttle(app_state, (shuttle >= 1 && shuttle < 8) ? shuttle * 2 : 1);
-                  }
-                  UI_Spacer(UI_Px(gap, 1));
-                  _fr_button_on = app_state->play_loop;
-                  if (_FR_Button(Str8Lit("Loop"), (F32)(S32)(58.0f * ui), button_h, "###loop button")) {
-                     app_state->play_loop = !app_state->play_loop;
-                  }
-                  UI_Spacer(UI_Px(gap, 1));
-                  _fr_button_on = AUD_IsMuted();
-                  if (_FR_Button(AUD_IsMuted() ? Str8Lit("Muted") : Str8Lit("Mute"), (F32)(S32)(64.0f * ui), button_h,
-                                 "###mute button")) {
-                     AUD_SetMuted(!AUD_IsMuted());
-                  }
-                  UI_Spacer(UI_Px(gap, 1));
-                  // Into the picks as it is now, trimmed, or out of them.
-                  _fr_button_on = (app_state->play_pick != 0);
-                  if (_FR_Button((app_state->play_pick != 0) ? Str8Lit("Picked") : Str8Lit("Pick"), (F32)(S32)(70.0f * ui), button_h,
-                                 "###player pick button")) {
-                     if (app_state->play_pick != 0) {
-                        PCK_Remove(app_state->picks, app_state->play_pick - 1);
-                        app_state->play_pick = 0;
-                     } else if (PCK_Add(app_state->picks, app_state->play_path, app_state->results_query, clip->start_s, clip->end_s,
-                                        clip->best_s)) {
-                        app_state->play_pick = app_state->picks->count;
+                  UI_Signal trim_signal = UI_SignalFromBox(trim);
+                  F64       trim_s = Clamp(view0_s, view0_s + (F64)((UI_Mouse().x - trim->rect.x0 - pad) / view_per_s), view1_s);
+                  if (dragged != 0) {
+                     // The end goes where the mouse is, and the picture with it,
+                     // stopped: what is seen is the frame the clip will start or
+                     // end on.
+                     if (dragged == 1) {
+                        clip->start_s = Max(Min(trim_s, clip->end_s - 0.1), 0.0);
                      } else {
-                        FR_Notice(app_state, Str8Lit("Not picked: it is among the picks already, or they are full."));
+                        clip->end_s = Min(Max(trim_s, clip->start_s + 0.1), last_s);
+                     }
+                     trimmed = 1;
+                     F64 end_s = (dragged == 1) ? clip->start_s : clip->end_s;
+                     if (app_state->play_shuttle != 0) {
+                        _FR_Shuttle(app_state, 0);
+                     }
+                     if (fabs(end_s - VID_Position(video)) > 0.03) {
+                        VID_Seek(video, end_s);
+                     }
+                  } else if (UI_Pressed(trim_signal) || UI_Dragging(trim_signal)) {
+                     if (UI_Pressed(trim_signal) || fabs(trim_s - VID_Position(video)) > 2.0 / view_per_s) {
+                        VID_Seek(video, trim_s);
+                        app_state->play_to_end = 0;
                      }
                   }
-                  UI_Spacer(UI_Px(gap, 1));
-                  if (_FR_Button(Str8Lit("Close"), (F32)(S32)(64.0f * ui), button_h, "###close button")) {
-                     close_player = 1;
+                  app_state->play_trim_drag = (dragged != 0);
+
+                  //- bgz: under that, the whole video as a line: the clip played
+                  // on it, the search's other clips in the same video, and where
+                  // it is now. A press or a drag on it goes there.
+                  UI_SetNextPrefWidth(UI_Px(player_w, 1));
+                  UI_SetNextPrefHeight(UI_Px(timeline_h, 1));
+                  UI_Box* timeline = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###timeline");
+                  if (duration_s > 0) {
+                     F32 line_h = (F32)(S32)(4.0f * ui);
+                     F32 clip_h = (F32)(S32)(10.0f * ui);
+                     F32 mid = (F32)(S32)(timeline_h * 0.5f);
+                     F32 per_s = line_w / (F32)duration_s;
+                     UI_Parent(timeline) {
+                        F32 now_x = pad + (F32)Clamp(0.0, VID_Position(video), duration_s) * per_s;
+                        F32 now_w = Max((F32)(S32)(2.0f * ui), 2.0f);
+                        UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 2.0f, now_x + now_w * 0.5f, timeline_h - 2.0f));
+                        UI_SetNextColorTag(Str8Lit("timeline_now"));
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_now");
+
+                        if (has_clip) {
+                           F32 x0 = pad + (F32)Min(clip->start_s, duration_s) * per_s;
+                           F32 x1 = Max(pad + (F32)Min(clip->end_s, duration_s) * per_s, x0 + (F32)(S32)(6.0f * ui));
+                           UI_SetNextRect(R2F32P(x0, mid - clip_h * 0.5f, x1, mid + clip_h * 0.5f));
+                           UI_SetNextColorTag(Str8Lit("timeline_clip"));
+                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_clip");
+                        }
+
+                        if (app_state->results_library_gen == library->generation) {
+                           for (U64 i = 0; i < results->count; i += 1) {
+                              SRCH_Hit* other = &results->v[i];
+                              B32       is_played = (other->start_s < clip->end_s && clip->start_s < other->end_s);
+                              if (other->end_s > other->start_s && !is_played &&
+                                  Str8Match(library->videos[other->video_idx].path, app_state->play_path, 0)) {
+                                 F32 x0 = pad + (F32)Min(other->start_s, duration_s) * per_s;
+                                 F32 x1 = Max(pad + (F32)Min(other->end_s, duration_s) * per_s, x0 + 2.0f);
+                                 UI_SetNextRect(R2F32P(x0, mid - line_h * 0.5f, x1, mid + line_h * 0.5f));
+                                 UI_SetNextColorTag(Str8Lit("timeline_other"));
+                                 UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_other %llu",
+                                                        (unsigned long long)i);
+                              }
+                           }
+                        }
+
+                        UI_SetNextRect(R2F32P(pad, mid - line_h * 0.5f, pad + line_w, mid + line_h * 0.5f));
+                        UI_SetNextColorTag(Str8Lit("timeline"));
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###timeline_line");
+                     }
                   }
-                  UI_Spacer(UI_Px(pad, 1));
+                  UI_Signal timeline_signal = UI_SignalFromBox(timeline);
+                  if (duration_s > 0 && (UI_Pressed(timeline_signal) || UI_Dragging(timeline_signal))) {
+                     // Not sought again for a mouse that has not moved: a seek throws
+                     // away what the player has decoded.
+                     F64 to_s = Clamp(0.0, (F64)((UI_Mouse().x - timeline->rect.x0 - pad) / line_w), 1.0) * duration_s;
+                     if (UI_Pressed(timeline_signal) || fabs(to_s - VID_Position(video)) > 0.5) {
+                        VID_Seek(video, to_s);
+                        app_state->play_to_end = 0;
+                     }
+                  }
+
+                  //- bgz: under the lines, the buttons, in the middle of their
+                  // row's height. At the left: play or pause, 10 seconds back
+                  // and on, the time. At the right: how fast, loop, the volume,
+                  // pick, close. The pictures on them are the icon font's.
+                  F32 button_h = (F32)(S32)(32.0f * ui);
+                  F32 gap = (F32)(S32)(6.0f * ui);
+                  F32 group = (F32)(S32)(16.0f * ui);
+                  UI_Spacer(UI_Px((controls_h - button_h) * 0.5f, 1));
+                  UI_SetNextPrefWidth(UI_Px(player_w, 1));
+                  UI_SetNextPrefHeight(UI_Px(button_h, 1));
+                  UI_SetNextChildLayoutAxis(Axis2_X);
+                  UI_Box* controls = UI_BuildBoxFromStringf(0, "###player_controls");
+                  UI_Parent(controls) UI_PrefHeight(UI_Pct(1, 1)) {
+                     B32 going = (VID_IsPlaying(video) || app_state->play_shuttle < 0);
+                     F64 shuttle = app_state->play_shuttle;
+                     UI_Spacer(UI_Px(pad, 1));
+                     _fr_button_on = 1;
+                     _fr_button_icon = going ? Str8Lit("r") : Str8Lit("g");
+                     if (_FR_Button(Str8Lit(""), (F32)(S32)(52.0f * ui), button_h, "###play button")) {
+                        _FR_Shuttle(app_state, going ? 0 : 1);
+                     }
+                     F64 skip_s = 0;
+                     UI_Spacer(UI_Px(gap, 1));
+                     _fr_button_icon = Str8Lit("j");
+                     if (_FR_Button(Str8Lit("10"), (F32)(S32)(56.0f * ui), button_h, "###back button")) {
+                        skip_s = -10.0;
+                     }
+                     UI_Spacer(UI_Px(gap, 1));
+                     _fr_button_icon = Str8Lit("u");
+                     if (_FR_Button(Str8Lit("10"), (F32)(S32)(56.0f * ui), button_h, "###on button")) {
+                        skip_s = 10.0;
+                     }
+                     if (skip_s != 0) {
+                        VID_Seek(video, Max(VID_Position(video) + skip_s, 0.0));
+                        app_state->play_to_end = 0;
+                     }
+                     UI_Spacer(UI_Px(group, 1));
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_Label(_FR_Clock(scratch.arena, VID_Position(video)));
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_SetNextColorTag(Str8Lit("dim"));
+                     UI_Label(PushStr8F(scratch.arena, " / %S", _FR_Clock(scratch.arena, duration_s)));
+                     UI_Spacer(UI_Pct(1, 0));
+
+                     // How fast: a click doubles it, and from 8 it is 1 again.
+                     _fr_button_on = (shuttle > 1);
+                     if (_FR_Button((shuttle > 1) ? PushStr8F(scratch.arena, "%.0fx", shuttle) : Str8Lit("1x"), (F32)(S32)(44.0f * ui),
+                                    button_h, "###speed button")) {
+                        _FR_Shuttle(app_state, (shuttle >= 1 && shuttle < 8) ? shuttle * 2 : 1);
+                     }
+                     UI_Spacer(UI_Px(gap, 1));
+                     _fr_button_on = app_state->play_loop;
+                     _fr_button_icon = Str8Lit("q");
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###loop button")) {
+                        app_state->play_loop = !app_state->play_loop;
+                     }
+
+                     // The volume: quieter, how loud (a click mutes), louder.
+                     UI_Spacer(UI_Px(group, 1));
+                     F32 volume = AUD_Volume();
+                     _fr_button_icon = Str8Lit("-");
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###quieter button")) {
+                        volume -= 0.1f;
+                     }
+                     UI_Spacer(UI_Px(2.0f, 1));
+                     _fr_button_on = AUD_IsMuted();
+                     if (_FR_Button(AUD_IsMuted() ? Str8Lit("Muted") : PushStr8F(scratch.arena, "%.0f%%", AUD_Volume() * 100.0f),
+                                    (F32)(S32)(62.0f * ui), button_h, "###mute button")) {
+                        AUD_SetMuted(!AUD_IsMuted());
+                     }
+                     UI_Spacer(UI_Px(2.0f, 1));
+                     _fr_button_icon = Str8Lit("+");
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###louder button")) {
+                        volume += 0.1f;
+                     }
+                     if (volume != AUD_Volume()) {
+                        AUD_SetVolume((F32)(S32)(volume * 10.0f + 0.5f) / 10.0f);
+                        AUD_SetMuted(0);
+                     }
+
+                     // Into the picks as it is now, trimmed, or out of them.
+                     UI_Spacer(UI_Px(group, 1));
+                     _fr_button_on = (app_state->play_pick != 0);
+                     _fr_button_icon = (app_state->play_pick != 0) ? Str8Lit("V") : Str8Lit("p");
+                     if (_FR_Button((app_state->play_pick != 0) ? Str8Lit("Picked") : Str8Lit("Pick"), (F32)(S32)(88.0f * ui),
+                                    button_h, "###player pick button")) {
+                        if (app_state->play_pick != 0) {
+                           PCK_Remove(app_state->picks, app_state->play_pick - 1);
+                           app_state->play_pick = 0;
+                        } else if (PCK_Add(app_state->picks, app_state->play_path, app_state->results_query, clip->start_s,
+                                           clip->end_s, clip->best_s)) {
+                           app_state->play_pick = app_state->picks->count;
+                        } else {
+                           FR_Notice(app_state, Str8Lit("Not picked: it is among the picks already, or they are full."));
+                        }
+                     }
+                     UI_Spacer(UI_Px(gap, 1));
+                     _fr_button_icon = Str8Lit("x");
+                     if (_FR_Button(Str8Lit(""), button_h, button_h, "###close button")) {
+                        close_player = 1;
+                     }
+                     UI_Spacer(UI_Px(pad, 1));
+                  }
                }
             }
 
@@ -1784,10 +1852,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                        ? Str8Lit("Click another row to play it. Drag the clip's ends, or I and O, to trim. Double click the picture: "
                                  "10 s. Space, J K L play. , and . a frame. P picks. Esc closes.")
                        : folders_shown
-                             ? Str8Lit("Add a folder to search its videos, or Remove one. Esc or the Folders button goes back.")
+                             ? Str8Lit("Add a folder to search its videos, or Remove one. Results, Picks or Esc goes back.")
                              : picks_shown
                                    ? Str8Lit("Click a pick to play it, where I and O change its start and end. Send to Resolve writes "
-                                             "them as a timeline. Esc goes back.")
+                                             "them as a timeline. Results or Esc goes back.")
                                    : Str8Lit("Type to search. Click a hit to play it, Pick to keep it for the timeline. Esc empties "
                                              "the search."),
                    "foot");

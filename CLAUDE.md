@@ -147,7 +147,11 @@ videos and the models are.
   the picture's left or right half skips 10 seconds; under the picture
   the clip is shown close up with its ends to drag longer or shorter,
   then the whole video as a line, then buttons: Play or Pause, 10 seconds
-  back and on, the time, how fast, Loop, Mute, Pick and Close.
+  back and on, the time, how fast, loop, the volume, Pick and close,
+  with pictures from the icon font (`data/fonts/Icons.ttf`: g play, r
+  pause, j and u the round arrows, q loop, p pin, x close, N search, C
+  folder). Results, Picks and Folders are tabs beside the search bar,
+  the one in use lit.
 - This container can check that `frame.c` and the other files that are
   not Windows' own parse and type-check: `clang -fsyntax-only
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
