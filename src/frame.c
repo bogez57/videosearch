@@ -271,6 +271,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_scrub_resume = 0;
       app_state->play_auto = 0;
       app_state->play_zoom = 1; // the line shows the whole video
+      app_state->play_zoom_to = 1;
       VID_SetSpeed(app_state->play_video, 1.0);
       if (same_video || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
@@ -941,6 +942,7 @@ _FR_BeginUI(App_State* app_state, UI_EventList* ui_events, Vec2F32 window_dim) {
        {"timeline_clip", UI_ColorSlot_Background, {{0.35f, 0.55f, 0.95f, 1.00f}}}, // the clip played
        {"timeline_other", UI_ColorSlot_Background, {{1.00f, 0.80f, 0.40f, 0.70f}}}, // the search's other clips in it
        {"timeline_pick", UI_ColorSlot_Background, {{0.35f, 0.85f, 0.50f, 0.90f}}}, // the picks in it
+       {"timeline_view", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 0.45f}}}, // the part of it the line shows
        {"timeline_now", UI_ColorSlot_Background, {{1.00f, 1.00f, 1.00f, 1.00f}}},  // where it is
    };
    static UI_Theme theme = {theme_patterns, ArrayCount(theme_patterns)};
@@ -1786,7 +1788,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             SRCH_Hit*  clip = &app_state->play_hit;
             Vec2S32    size = VID_Size(video);
             F64        duration_s = VID_Duration(video);
-            F32        trim_h = (F32)(S32)(26.0f * ui);
+            F32        trim_h = (F32)(S32)(38.0f * ui);
+            F32        main_h = (F32)(S32)(26.0f * ui); // of that, the line's own: under it is its overview
             F32        controls_h = (F32)(S32)(48.0f * ui);
             // The reel's line, when there are two hits or more to put on it.
             S64 reel_idx = _FR_ReelIdx(app_state);
@@ -1870,8 +1873,21 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   B32 has_clip = (clip->end_s > clip->start_s);
                   F64 last_s = (duration_s > 0) ? duration_s : 1000000.0;
                   F64 whole_s = Max(duration_s, Max(clip->end_s, 1.0));
+                  // The wheel's zoom is gone to a quarter of the way a frame,
+                  // the time that was under the mouse staying where it is.
+                  B32 zooming = 0;
+                  {
+                     F64 zoom = Max(app_state->play_zoom, 1.0);
+                     F64 zoom_to = Max(app_state->play_zoom_to, 1.0);
+                     if (zoom != zoom_to) {
+                        zoom = (fabs(zoom_to - zoom) > zoom * 0.002) ? zoom + (zoom_to - zoom) * 0.25 : zoom_to;
+                        app_state->play_zoom = zoom;
+                        app_state->play_view0_s = app_state->play_zoom_at_s - app_state->play_zoom_frac * whole_s / zoom;
+                        zooming = 1;
+                     }
+                  }
                   F64 span_s = whole_s / Max(app_state->play_zoom, 1.0);
-                  if (VID_IsPlaying(video) && (VID_Position(video) < app_state->play_view0_s ||
+                  if (!zooming && !app_state->play_pan_drag && VID_IsPlaying(video) && (VID_Position(video) < app_state->play_view0_s ||
                                                VID_Position(video) > app_state->play_view0_s + span_s)) {
                      app_state->play_view0_s = VID_Position(video) - span_s * 0.1;
                   }
@@ -1889,7 +1905,30 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      F32 line_h = (F32)(S32)(4.0f * ui);
                      F32 clip_h = (F32)(S32)(12.0f * ui);
                      F32 handle_w = Max((F32)(S32)(5.0f * ui), 4.0f);
-                     F32 mid = (F32)(S32)(trim_h * 0.5f);
+                     F32 mid = (F32)(S32)(main_h * 0.5f);
+
+                     // Under the line, all of the video in little: the part
+                     // the line shows lit, and where it is now. A drag on it
+                     // moves what the line shows.
+                     {
+                        F32 over_per_s = line_w / (F32)whole_s;
+                        F32 over_mid = main_h + (trim_h - main_h) * 0.5f;
+                        F32 over_now_x = pad + (F32)Clamp(0.0, VID_Position(video), whole_s) * over_per_s;
+                        UI_SetNextRect(R2F32P(over_now_x - 1.0f, over_mid - 4.0f, over_now_x + 1.0f, over_mid + 4.0f));
+                        UI_SetNextColorTag(Str8Lit("timeline_now"));
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###over_now");
+                        F32 over_x0 = pad + (F32)view0_s * over_per_s;
+                        F32 over_x1 = pad + (F32)view1_s * over_per_s;
+                        UI_SetNextRect(R2F32P(over_x0, over_mid - 3.0f, Max(over_x1, over_x0 + 3.0f), over_mid + 3.0f));
+                        UI_SetNextColorTag(Str8Lit("timeline_view"));
+                        UI_Box* over_view = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###over_view");
+                        for EachEnumVal(Corner, corner) {
+                           over_view->corner_radii[corner] = 2.0f;
+                        }
+                        UI_SetNextRect(R2F32P(pad, over_mid - 1.0f, pad + line_w, over_mid + 1.0f));
+                        UI_SetNextColorTag(Str8Lit("timeline"));
+                        UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###over_line");
+                     }
 
                      // The last built is drawn first (_FR_DrawUITree), so what is
                      // on top is built first: the ends, where it is now, the
@@ -1899,7 +1938,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            F64 end_at_s = (end == 0) ? clip->start_s : clip->end_s;
                            if (end_at_s < view0_s || end_at_s > view1_s) continue;
                            F32 x = pad + (F32)(end_at_s - view0_s) * view_per_s;
-                           UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, trim_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, trim_h - 3.0f));
+                           UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, main_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, main_h - 3.0f));
                            UI_SetNextColorTag(Str8Lit("trim_handle"));
                         UI_SetNextHoverCursor(WM_Cursor_LeftRight);
                            UI_Box*   handle = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground,
@@ -1921,7 +1960,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      if (at_s >= view0_s && at_s <= view1_s) {
                         F32 now_x = pad + (F32)(at_s - view0_s) * view_per_s;
                         F32 now_w = Max((F32)(S32)(2.0f * ui), 2.0f);
-                        UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 1.0f, now_x + now_w * 0.5f, trim_h - 1.0f));
+                        UI_SetNextRect(R2F32P(now_x - now_w * 0.5f, 1.0f, now_x + now_w * 0.5f, main_h - 1.0f));
                         UI_SetNextColorTag(Str8Lit("timeline_now"));
                         UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###trim_now");
                      }
@@ -1970,15 +2009,27 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   UI_Signal trim_signal = UI_SignalFromBox(trim);
                   F64       trim_s = Clamp(view0_s, view0_s + (F64)((UI_Mouse().x - trim->rect.x0 - pad) / view_per_s), view1_s);
                   if (trim_signal.scroll.y != 0) {
-                     // Half as much again closer for each notch, down to two
-                     // seconds across; the time under the mouse stays under it.
-                     F64 zoom = Max(app_state->play_zoom, 1.0) * pow(1.5, -(F64)trim_signal.scroll.y);
-                     zoom = Clamp(1.0, zoom, Max(whole_s / 2.0, 1.0));
-                     F64 at = (trim_s - view0_s) / (view1_s - view0_s);
-                     app_state->play_zoom = zoom;
-                     app_state->play_view0_s = trim_s - at * whole_s / zoom;
+                     // A quarter closer for each turn of the wheel, down to
+                     // two seconds across; the time under the mouse stays
+                     // under it.
+                     F64 zoom_to = Max(app_state->play_zoom_to, 1.0) * ((trim_signal.scroll.y < 0) ? 1.25 : 0.8);
+                     app_state->play_zoom_to = Clamp(1.0, zoom_to, Max(whole_s / 2.0, 1.0));
+                     app_state->play_zoom_at_s = trim_s;
+                     app_state->play_zoom_frac = (trim_s - view0_s) / (view1_s - view0_s);
                   }
-                  if (dragged != 0) {
+                  // A press on the overview, and the drag from it, puts the
+                  // middle of what the line shows where the mouse is.
+                  if (UI_Pressed(trim_signal) && dragged == 0 && UI_Mouse().y >= trim->rect.y0 + main_h) {
+                     app_state->play_pan_drag = 1;
+                  }
+                  if (app_state->play_pan_drag) {
+                     F64 over_s = (F64)((UI_Mouse().x - trim->rect.x0 - pad) / line_w) * whole_s;
+                     app_state->play_view0_s = over_s - (view1_s - view0_s) * 0.5;
+                     app_state->play_zoom_to = app_state->play_zoom;
+                     if (!UI_Dragging(trim_signal) && !UI_Pressed(trim_signal)) {
+                        app_state->play_pan_drag = 0;
+                     }
+                  } else if (dragged != 0) {
                      // The end goes where the mouse is, and the picture with it,
                      // stopped: what is seen is the frame the clip will start or
                      // end on.
@@ -2072,6 +2123,14 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      UI_SetNextPrefWidth(UI_TextDim(1, 1));
                      UI_SetNextColorTag(Str8Lit("dim"));
                      UI_Label(PushStr8F(scratch.arena, " / %S", _FR_Clock(scratch.arena, duration_s)));
+                     // Zoomed: what the line shows, and how many times closer.
+                     if (app_state->play_zoom > 1.01) {
+                        UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                        UI_SetNextColorTag(Str8Lit("dim"));
+                        UI_Label(PushStr8F(scratch.arena, "     %S to %S, %.*fx", _FR_Clock(scratch.arena, app_state->play_view0_s),
+                                           _FR_Clock(scratch.arena, app_state->play_view1_s), (app_state->play_zoom < 10) ? 1 : 0,
+                                           app_state->play_zoom));
+                     }
                      UI_Spacer(UI_Pct(1, 0));
 
                      // How fast: a click doubles it, and from 8 it is 1 again.
