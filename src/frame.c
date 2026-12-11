@@ -21,7 +21,10 @@
 
 internal void
 FR_Notice(App_State* app_state, String8 notice) {
-   app_state->notice = notice;
+   // Kept a copy of: a notice may have been made on a scratch arena.
+   U64 size = Min(notice.size, sizeof(app_state->notice_text));
+   MemoryCopy(app_state->notice_text, notice.str, size);
+   app_state->notice = Str8(app_state->notice_text, size);
    app_state->notice_us = NowTimeUS();
 }
 

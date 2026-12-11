@@ -139,8 +139,9 @@ struct App_State {
    F64        play_reel_go_play; // and the shuttle to play it at. 0: stopped
 
    // A line of text shown for a few seconds: a folder added, a folder
-   // refused. Always a string that lasts (a literal).
+   // refused. FR_Notice copies it into notice_text.
    String8 notice;
+   U8      notice_text[512];
    U64     notice_us; // when it was set
 };
 
