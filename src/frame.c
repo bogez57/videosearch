@@ -875,6 +875,7 @@ _FR_UpdateResolve(App_State* app_state) {
          Temp    scratch = ScratchBegin(0, 0);
          String8 output = app_state->resolve_output;
          String8 error = Str8Lit("");
+         String8 lua_error = Str8Lit(""); // the script itself went wrong
          String8 timeline = Str8Lit("");
          U64     sent = 0;
          LogInfoF("Resolve's script said:\n%S\n", output);
@@ -896,12 +897,15 @@ _FR_UpdateResolve(App_State* app_state) {
                error = PushStr8Copy(scratch.arena, Str8Skip(line, 18));
             } else if (Str8Match(Str8Prefix(line, 21), Str8Lit("VIDEOSEARCH TIMELINE "), 0)) {
                timeline = PushStr8Copy(scratch.arena, Str8Skip(line, 21));
+            } else if (lua_error.size == 0 && Str8FindNeedle(line, 0, Str8Lit(".lua:"), 0) < line.size) {
+               lua_error = PushStr8Copy(scratch.arena, Str8Skip(line, Str8FindNeedle(line, 0, Str8Lit(".lua:"), 0) + 1));
             }
          }
          if (error.size != 0) {
             FR_Notice(app_state, PushStr8F(scratch.arena, "Not sent: %S", error));
          } else if (sent == 0) {
-            FR_Notice(app_state, Str8Lit("Not sent: Resolve's script did not finish. The log has what it said."));
+            FR_Notice(app_state, (lua_error.size != 0) ? PushStr8F(scratch.arena, "Not sent: the script stopped at %S", lua_error)
+                                                       : Str8Lit("Not sent: Resolve's script did not finish. The log has what it said."));
          } else {
             FR_Notice(app_state, PushStr8F(scratch.arena, "%llu of %llu clips are on the end of the timeline \"%S\" in Resolve.",
                                            (unsigned long long)sent, (unsigned long long)app_state->resolve_count, timeline));

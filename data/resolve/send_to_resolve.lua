@@ -38,8 +38,22 @@ for line in job:lines() do
 end
 job:close()
 
+-- The objects in a list Resolve gives back: in its Lua they can be the
+-- table's keys, with numbers for values, as well as its values.
+local function objects(list)
+   local result = {}
+   for key, value in pairs(list or {}) do
+      if type(value) ~= "number" then
+         result[#result + 1] = value
+      elseif type(key) ~= "number" then
+         result[#result + 1] = key
+      end
+   end
+   return result
+end
+
 local function sub_folder(parent, name)
-   for _, folder in pairs(parent:GetSubFolderList() or {}) do
+   for _, folder in ipairs(objects(parent:GetSubFolderList())) do
       if folder:GetName() == name then
          return folder
       end
@@ -71,7 +85,7 @@ local lines = {} -- which of the job's lines each of infos is
 for n, pick in ipairs(picks) do
    local bin = sub_folder(top, (pick.query ~= "") and pick.query or "(no search)")
    local clip = nil
-   for _, item in pairs((bin and bin:GetClipList()) or {}) do
+   for _, item in ipairs(objects(bin and bin:GetClipList())) do
       if same_path(item:GetClipProperty("File Path"), pick.path) then
          clip = item
          break
@@ -79,7 +93,7 @@ for n, pick in ipairs(picks) do
    end
    if clip == nil and bin ~= nil then
       pool:SetCurrentFolder(bin)
-      for _, item in pairs(pool:ImportMedia({pick.path}) or {}) do
+      for _, item in ipairs(objects(pool:ImportMedia({pick.path}))) do
          clip = item
          break
       end
