@@ -84,8 +84,8 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list (`###content`: the list's
   column, then `###player column`, which is there, empty, with nothing
-  open too, then `###pick folders column`; about 3, 5 and 2 tenths of
-  the width), from the clip's
+  open too, then `###pick folders column`; 27, 55 and 18 hundredths
+  of the width), from the clip's
   start. A click on another row plays that one there, and a row of the
   video that is open already only seeks in it. The close-up of the clip
   keeps what it shows after an end is dragged, so the end stays where it
@@ -148,16 +148,31 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   of the same video overlaps the hit (trimmed, or a section in it).
   They are in folders: a search's picks are one folder, named what was
   searched (the pick's `query`). The folders are always in the column at
-  the right of the player: "PICKS" and how many in all, "Export all",
-  then each folder, its name, how many clips and how long, and under
-  that "Results" (its search in the bar again, and its hits as they were
-  when it was picked from), "Export", Remove (all its picks) and how many
-  not sent yet. A double click on one opens it in the list's place
-  (`picks_open`, `picks_folder_open`, `picks_folder`; its row lit): its
-  picks in their order, each with Up, Down (among the folder's) and
-  Remove, a click playing one, and "< Back" (to the hits), "Results",
-  "Export Resolve timeline" and Clear above. What is done to them is done
-  after both lists are built.
+  the right of the player, as a tree like the editor's file tree:
+  "PICKS" and how many in all, "Export all", then a row a folder (a
+  caret, a folder icon, its name, how many) and, under an open one, a row
+  a pick (a file icon, the video's name, where it starts; dimmer once
+  sent). A click picks a row (`pick_tree_picked`); a double click opens
+  or closes a folder (`pick_tree_open`, by the name's hash), and opened it
+  is shown in the list's place too, or plays a pick in its folder.
+  Clicks pair up (`pick_tree_last_press`). A right click opens a menu at
+  the mouse (`pick_menu_folder`, `pick_menu_pick`, `pick_menu_at`; built
+  before the rows, so it takes its own presses, and closed by a choice or
+  a press anywhere else, `UI_MousePressedOutside`): on a folder Open,
+  Results (its search in the bar again, and its hits as they were when
+  it was picked from), Export Resolve timeline and Remove (all its
+  picks); on a pick Remove. A folder shown in the list's place
+  (`picks_open`, `picks_folder_open`, `picks_folder`; its row lit) has
+  its name and size over "< Back" (to the hits), "Results", "Export" and
+  Clear, then its picks in their order, each with the video's name over
+  where it is, Up, Down (among the folder's; not while a clip is open)
+  and Remove, a click playing one. What is done to them is done after
+  both lists are built.
+- The list is about 3 tenths of the window's width, the player a half
+  and the tree the rest, and every row fits there: a hit's or a pick's
+  name is over its times, both cut short to fit. Under 760 pixels (by the
+  UI's scale) the player's buttons leave out the video's length and the
+  volume's slider.
 - Export writes the folder's picks not sent yet (with Shift, all of them)
   as a timeline file (`PCK_Export`), named for the search and numbered
   from the second on ("laughing 2"), where Windows' save window

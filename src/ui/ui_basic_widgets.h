@@ -101,6 +101,7 @@ exported UI_Signal UI_NamedColumnEnd(void);
 // bgz: a list's row: full width, row_h tall, children left to right, and the
 // selected colours when selected. flags say what it draws and takes.
 exported UI_Box*   UI_ListRow(F32 row_h, B32 selected, UI_BoxFlags flags, char* fmt, ...);
+exported B32       UI_MousePressedOutside(Rng2F32 rect); // a mouse button went down this frame, not in rect
 
 ////////////////////////////////
 //~ rjf: Floating Panes

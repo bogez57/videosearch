@@ -448,6 +448,17 @@ UI_ListRow(F32 row_h, B32 selected, UI_BoxFlags flags, char* fmt, ...) {
    return box;
 }
 
+B32
+UI_MousePressedOutside(Rng2F32 rect) {
+   B32 result = 0;
+   for (UI_EventNode* n = (ui_state->events != 0) ? ui_state->events->first : 0; n != 0 && !result; n = n->next) {
+      B32 mouse_press = (n->v.kind == UI_EventKind_Press && (n->v.key == WM_Key_LeftMouseButton || n->v.key == WM_Key_MiddleMouseButton ||
+                                                            n->v.key == WM_Key_RightMouseButton));
+      result = mouse_press && !Contains2F32(rect, n->v.pos);
+   }
+   return result;
+}
+
 UI_Box*
 UI_PaneBegin(Rng2F32 rect, String8 string) {
    UI_PushRect(rect);

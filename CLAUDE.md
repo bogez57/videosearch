@@ -201,9 +201,11 @@ videos and the models are.
   is hidden and stays where it was pressed (`Core_WM_SetCursorHidden`,
   added to bgz's window manager here). The volume is the speaker (mute) and a small slider.
 - Pick folders (tried by J: the export works): a folder for each search,
-  named what was searched (the pick's `query`), always listed in a column
-  at the right of the player (type-checked, not yet tried; the Picks tab
-  is gone); a double click opens one in the list's place, and each folder is sent to Resolve
+  named what was searched (the pick's `query`), always in a column at the
+  right of the player as a tree like the editor's file tree (folders
+  open and close with a double click, their picks under them; a right
+  click has the rest; type-checked, not yet tried); an opened one is
+  in the list's place too, and each folder is sent to Resolve
   as its own timeline file, named for the search, or all of them as one.
   "Export Resolve timeline" writes only the picks not sent yet as a
   numbered timeline file ("laughing 2"), to import and paste onto the end

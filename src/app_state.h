@@ -65,6 +65,16 @@ struct App_State {
    B32           picks_open;
    UI_ScrollRows picks_scroll;
    UI_ScrollRows pick_folders_scroll;
+   // The tree of pick folders at the right: which folders are open in it (by
+   // their name's hash), the row picked, the last press (row + 1, for double
+   // clicks), and the right click menu, on a folder or a pick (+ 1).
+   U64     pick_tree_open[64];
+   U64     pick_tree_open_count;
+   S64     pick_tree_picked;
+   S64     pick_tree_last_press;
+   S64     pick_menu_folder;
+   S64     pick_menu_pick;
+   Vec2F32 pick_menu_at; // in the column
    B32           picks_folder_open; // a folder of them is shown, its name picks_folder: a search's picks are one
    U8            picks_folder[APP_QUERY_CAP];
    U64           picks_folder_size;
