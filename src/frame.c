@@ -2093,7 +2093,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             for (U64 i = 0; i < reel->count; i += 1) {
                reel_s += reel->v[i].end_s - reel->v[i].start_s;
             }
-            F32        reel_h = (reel_count >= 2) ? (F32)(S32)(26.0f * ui) : 0;
+            F32        reel_h = (reel_count >= 2) ? (F32)(S32)(40.0f * ui) : 0;
             F32        title_h = (F32)(S32)(20.0f * ui); // over each line, what it is: the source video, the reel
             F32        titles_h = (reel_count >= 2) ? title_h * 2.0f : title_h;
             // The bar made taller by dragging its top edge: the room goes to
@@ -2781,7 +2781,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      }
                      F32 reel_gap = 2.0f;
                      F32 reel_per_s = Max(line_w - reel_gap * (F32)(reel_count - 1), 1.0f) / (F32)Max(reel_s, 0.1);
-                     F32 block_h = (F32)(S32)Max(12.0f * ui, reel_h * 0.46f);
+                     F32 block_h = (F32)(S32)Max(12.0f * ui, reel_h - 6.0f * ui); // tall enough for the clips' pictures
                      F32 mid = (F32)(S32)(reel_h * 0.5f);
                      UI_SetNextPrefWidth(UI_Px(player_w, 1));
                      UI_SetNextPrefHeight(UI_Px(reel_h, 1));
@@ -2812,9 +2812,42 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         for (U64 i = 0; i < reel->count; i += 1) {
                            SRCH_Hit* hit = &reel->v[i];
                            F32       w = (F32)(hit->end_s - hit->start_s) * reel_per_s;
-                           UI_SetNextRect(R2F32P(x, mid - block_h * 0.5f, Max(x + w, x + 1.0f), mid + block_h * 0.5f));
+                           F32 block_w = Max(w, 1.0f);
+                           UI_SetNextRect(R2F32P(x, mid - block_h * 0.5f, x + block_w, mid + block_h * 0.5f));
                            UI_SetNextColorTag(((S64)i == reel_idx) ? Str8Lit("timeline_clip") : Str8Lit("timeline_other"));
-                           UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###reel_hit %llu", (unsigned long long)i);
+                           UI_SetNextChildLayoutAxis(Axis2_Y);
+                           UI_Box* block = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip,
+                                                                  "###reel_hit %llu", (unsigned long long)i);
+                           // Its best moment's picture, inside its colour, cut to the
+                           // block's shape, when the block is wide enough to show one.
+                           F32 inset = ((S64)i == reel_idx) ? Max((F32)(S32)(2.0f * ui), 2.0f) : 1.0f;
+                           F32 shown_w = block_w - inset * 2.0f;
+                           F32 shown_h = block_h - inset * 2.0f;
+                           THM_Thumb thumb = {0};
+                           if (shown_w >= 16.0f * ui && shown_h >= 8.0f) {
+                              thumb = THM_Get(app_state->thumbs, reel->paths[i], hit->best_s);
+                           }
+                           if (thumb.size.x > 0 && thumb.size.y > 0) {
+                              F32     sx = (F32)thumb.size.x;
+                              F32     sy = (F32)thumb.size.y;
+                              F32     shown_x = Min(sx, sy * shown_w / shown_h);
+                              F32     shown_y = Min(sy, sx * shown_h / shown_w);
+                              Rng2F32 region = R2F32P((sx - shown_x) * 0.5f, (sy - shown_y) * 0.5f, (sx + shown_x) * 0.5f, (sy + shown_y) * 0.5f);
+                              UI_Parent(block) {
+                                 UI_Spacer(UI_Px(inset, 1));
+                                 UI_SetNextPrefWidth(UI_Px(block_w, 1));
+                                 UI_SetNextPrefHeight(UI_Px(shown_h, 1));
+                                 UI_SetNextChildLayoutAxis(Axis2_X);
+                                 UI_Box* across = UI_BuildBoxFromStringf(0, "###reel_across %llu", (unsigned long long)i);
+                                 UI_Parent(across) {
+                                    UI_Spacer(UI_Px(inset, 1));
+                                    UI_SetNextPrefWidth(UI_Px(shown_w, 1));
+                                    UI_SetNextPrefHeight(UI_Px(shown_h, 1));
+                                    UI_ImageF(thumb.texture, R_Tex2DSampleKind_Linear, region, V4F32(1, 1, 1, 1), 0, "###reel_picture %llu",
+                                              (unsigned long long)i);
+                                 }
+                              }
+                           }
                            x += w + reel_gap;
                         }
                      }

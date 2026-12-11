@@ -73,7 +73,10 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   the page before or the first of the page after; played into the
   page's end, or Page Down and Page Up past either end, it goes on into
   the next page (`_FR_OpenResult`, at the next frame's start by
-  `play_result_go`). A
+  `play_result_go`). Each of the reel's clips is drawn with its best
+  moment's picture inside its colour (`THM_Get`, cut to the block's
+  shape), once its block is at least 16 pixels wide; the reel is 40
+  pixels high to start with, taller as the bar is. A
   double click on a pick folder opens its first pick, stopped. A new
   search opens its first hit, stopped, with what is typed still going to the
   search bar (`play_auto`: until a row is clicked, the next search opens

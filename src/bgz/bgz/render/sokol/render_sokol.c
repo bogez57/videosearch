@@ -496,6 +496,10 @@ void Core_R_Init(CmdLine* cmdline) {
               },
           },
 
+          // A texture is an image and a view: room for the thumbnails
+          // (THM_CAP) beside the fonts and the player.
+          .image_pool_size = 512,
+          .view_pool_size = 768,
           .logger.func = _R_LogCallback});
 
       _sokol_state->clear_dark_grey = (sg_pass_action){

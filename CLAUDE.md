@@ -186,7 +186,9 @@ videos and the models are.
 - The reel (type-checked, tried by J in parts): a search
   opens its first hit, stopped, and the player has a line with a page of
   50 hits back to back (the page the open hit is in; buttons and Page
-  Up/Down go on to the pages before and after: type-checked, not yet tried), to scrub and play across as one video
+  Up/Down go on to the pages before and after; each clip drawn with its
+  picture, from thumbs, whose cap is 192 now that bgz's renderer has room
+  for 512 textures: type-checked, not yet tried), to scrub and play across as one video
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
   hit. And several sections of one video: N or the + beside Pick starts
   another from where it is (`_FR_NewSection`), the video's picks are
