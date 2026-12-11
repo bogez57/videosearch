@@ -24,6 +24,11 @@ results and what they were found for (`results_arena`, `results_query`,
   name, its stretch, how well it matched as 1 to 100 (the hit's score
   times 100; "sound match" when it was found by its sound, "picture and
   sound match" when by both), its folder. A click plays it.
+- The player's bar, top to bottom, as Resolve has it: the whole video as
+  one line (`###trim`: the clip with its two ends to drag, the picks, the
+  other hits, where it is), the buttons, and at the bottom the reel. The
+  close-up line of the clip is gone: what is said of it below is of this
+  one line, whose view is always the whole video.
 - The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
   to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
   opens its first hit, stopped, with what is typed still going to the

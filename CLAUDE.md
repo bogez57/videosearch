@@ -186,8 +186,11 @@ videos and the models are.
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
   hit. And several sections of one video: N or the + beside Pick starts
   another from where it is (`_FR_NewSection`), the video's picks are
-  green on the lines, and a press on one makes it the clip. To come: the
-  same line for the picks.
+  green on the line, and a press on one makes it the clip. The player's
+  bar is, as J asked, Resolve's order: one line for the whole video with
+  the clip's ends on it (no close-up), the buttons, the reel at the
+  bottom. To come: the same line for the picks, and a way to zoom the
+  video's line, since a short clip in a long video is a pixel wide.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For
