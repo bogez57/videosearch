@@ -34,4 +34,5 @@ its best frame.
 
 ## Used by
 
-- `frame.c`: `_FR_BuildScreen`, for each row on screen.
+- `frame.c`: `_FR_BuildScreen`, for each row on screen and each clip on
+  the player's reel.

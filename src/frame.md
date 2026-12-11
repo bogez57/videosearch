@@ -78,7 +78,7 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   the next page (`_FR_OpenResult`, at the next frame's start by
   `play_result_go`). Each of the reel's clips is drawn with its best
   moment's picture inside its colour (`THM_Get`, cut to the block's
-  shape), once its block is at least 16 pixels wide; the reel is 40
+  shape: in a narrow block a strip of its middle); the reel is 40
   pixels high to start with, taller as the bar is. A
   double click on a pick folder opens its first pick, stopped. A new
   search opens its first hit, stopped, with what is typed still going to the

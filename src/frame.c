@@ -2828,12 +2828,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_Box* block = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip,
                                                                   "###reel_hit %llu", (unsigned long long)i);
                            // Its best moment's picture, inside its colour, cut to the
-                           // block's shape, when the block is wide enough to show one.
+                           // block's shape: in a narrow block, a strip of its middle.
                            F32 inset = ((S64)i == reel_idx) ? Max((F32)(S32)(2.0f * ui), 2.0f) : 1.0f;
                            F32 shown_w = block_w - inset * 2.0f;
                            F32 shown_h = block_h - inset * 2.0f;
                            THM_Thumb thumb = {0};
-                           if (shown_w >= 16.0f * ui && shown_h >= 8.0f) {
+                           if (shown_w >= 3.0f && shown_h >= 8.0f) {
                               thumb = THM_Get(app_state->thumbs, reel->paths[i], hit->best_s);
                            }
                            if (thumb.size.x > 0 && thumb.size.y > 0) {
