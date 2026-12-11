@@ -69,6 +69,7 @@ struct App_State {
    // width, from dragging the edges between the columns. 0: as they start.
    F32 list_part;
    F32 tree_part;
+   F32 bar_extra; // how much taller the player's bar is than it starts, from dragging its top edge
    // The list scrolls to the open clip's row, once: set when another clip is
    // chosen on the player's lines.
    B32 list_show_open;

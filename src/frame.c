@@ -2096,6 +2096,14 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             F32        reel_h = (reel_count >= 2) ? (F32)(S32)(26.0f * ui) : 0;
             F32        title_h = (F32)(S32)(20.0f * ui); // over each line, what it is: the source video, the reel
             F32        titles_h = (reel_count >= 2) ? title_h * 2.0f : title_h;
+            // The bar made taller by dragging its top edge: the room goes to
+            // the lines, shared by the two when there is a reel.
+            F32 bar_extra = (F32)(S32)Clamp(0.0f, app_state->bar_extra,
+                                            Max(rows_h - reel_h - trim_h - controls_h - titles_h - 80.0f * ui, 0.0f));
+            F32 reel_extra = (reel_h > 0) ? (F32)(S32)(bar_extra * 0.5f) : 0;
+            trim_h += bar_extra - reel_extra;
+            main_h += bar_extra - reel_extra;
+            reel_h += reel_extra;
             F32        picture_h = Max(rows_h - reel_h - trim_h - controls_h - titles_h, 1.0f);
             F32        scale = Min(player_w / (F32)size.x, picture_h / (F32)size.y);
             Vec2F32    dim = V2F32((F32)(S32)((F32)size.x * scale), (F32)(S32)((F32)size.y * scale));
@@ -2108,6 +2116,27 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             UI_SetNextColorTag(Str8Lit("player"));
             UI_Box* player_column = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip, "###player column");
             UI_Parent(player_column) {
+               // The edge between the picture and the bar, dragged up or down
+               // as the columns' edges are; a double click puts it back.
+               {
+                  F32 strip_h = (F32)(S32)(8.0f * ui);
+                  UI_SetNextRect(R2F32P(0, picture_h - strip_h * 0.5f, player_w, picture_h + strip_h * 0.5f));
+                  UI_SetNextHoverCursor(WM_Cursor_UpDown);
+                  UI_Box*   edge = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_MouseClickable, "###bar edge");
+                  UI_Signal edge_signal = UI_SignalFromBox(edge);
+                  if (UI_Hovering(edge_signal) || UI_Dragging(edge_signal)) {
+                     edge->flags |= UI_BoxFlag_DrawBackground;
+                     edge->background_color = UI_ThemeColor(Str8Lit("edge hot"), UI_ColorSlot_Background);
+                  }
+                  if (UI_Pressed(edge_signal)) {
+                     UI_StoreDragStruct(&bar_extra);
+                     if (UI_DoubleClicked(edge_signal)) {
+                        app_state->bar_extra = 0;
+                     }
+                  } else if (UI_Dragging(edge_signal)) {
+                     app_state->bar_extra = Max(*UI_GetDragStruct(F32) - UI_DragDelta().y, 0.0f);
+                  }
+               }
                UI_SetNextPrefWidth(UI_Px(player_w, 1));
                UI_SetNextPrefHeight(UI_Px(picture_h, 1));
                UI_SetNextChildLayoutAxis(Axis2_Y);
@@ -2217,7 +2246,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_Scroll | UI_BoxFlag_Clip, "###trim");
                   UI_Parent(trim) {
                      F32 line_h = (F32)(S32)(4.0f * ui);
-                     F32 clip_h = (F32)(S32)(12.0f * ui);
+                     F32 clip_h = (F32)(S32)Max(12.0f * ui, main_h * 0.46f);
                      F32 handle_w = Max((F32)(S32)(5.0f * ui), 4.0f);
                      F32 mid = (F32)(S32)(main_h * 0.5f);
 
@@ -2752,7 +2781,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      }
                      F32 reel_gap = 2.0f;
                      F32 reel_per_s = Max(line_w - reel_gap * (F32)(reel_count - 1), 1.0f) / (F32)Max(reel_s, 0.1);
-                     F32 block_h = (F32)(S32)(12.0f * ui);
+                     F32 block_h = (F32)(S32)Max(12.0f * ui, reel_h * 0.46f);
                      F32 mid = (F32)(S32)(reel_h * 0.5f);
                      UI_SetNextPrefWidth(UI_Px(player_w, 1));
                      UI_SetNextPrefHeight(UI_Px(reel_h, 1));

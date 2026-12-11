@@ -191,6 +191,11 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   ones, the query and how many), a pick folder under a green one ("PICK
   FOLDER", its name and size) on a greener background of its own
   (`picks panel`, `picks title`, `results title`).
+- The edge between the player's picture and its bar (`###bar edge`) is
+  dragged up to make the bar taller (`bar_extra`; a double click puts it
+  back; the picture keeps at least 80 pixels): the room goes to the
+  whole-video line and the reel, half each when there is a reel, and
+  their clips are drawn taller with it.
 - However wide the columns, every row fits: a hit's or a pick's
   name is over its times, both cut short to fit. Under 760 pixels (by the
   UI's scale) the player's buttons leave out the video's length and the
