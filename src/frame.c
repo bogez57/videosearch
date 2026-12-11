@@ -1060,6 +1060,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
          UI_SetNextPrefHeight(UI_Px(search_h - pad, 1));
          UI_SetNextChildLayoutAxis(Axis2_X);
          UI_SetNextColorTag(Str8Lit("search"));
+         UI_SetNextHoverCursor(WM_Cursor_IBar);
          UI_Box* field = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder |
                                                     UI_BoxFlag_Clip,
                                                 "###search field");
@@ -1748,6 +1749,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            F32 x = pad + (F32)(((end == 0) ? clip->start_s : clip->end_s) - view0_s) * view_per_s;
                            UI_SetNextRect((end == 0) ? R2F32P(x - handle_w, 3.0f, x, trim_h - 3.0f) : R2F32P(x, 3.0f, x + handle_w, trim_h - 3.0f));
                            UI_SetNextColorTag(Str8Lit("trim_handle"));
+                        UI_SetNextHoverCursor(WM_Cursor_LeftRight);
                            UI_Box*   handle = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_Clickable | UI_BoxFlag_DrawBackground,
                                                                      "###trim handle %d", end);
                            UI_Signal handle_signal = UI_SignalFromBox(handle);
