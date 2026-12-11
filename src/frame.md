@@ -153,7 +153,8 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   line has where it is to the frame (`_FR_Timecode`). Backspace edits the
   search all the same, and a click on the search bar gives it the typing
   until Esc: the player stays open while the search is changed.
-- The picks (`src/picks`): each hit's row has a Pick button, which puts it
+- The picks (`src/picks`): each hit's row has a small pin button (lit,
+  with a tick, once picked; the row's text is clipped short of it), which puts it
   among them or takes it out again; it is lit as picked too when a pick
   of the same video overlaps the hit (trimmed, or a section in it).
   They are in folders: a search's picks are one folder, named what was

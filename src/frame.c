@@ -1798,7 +1798,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         // The name over when it is: either is cut short to fit.
                         UI_SetNextPrefWidth(UI_Pct(1, 0));
                         UI_SetNextChildLayoutAxis(Axis2_Y);
-                        UI_Box* text = UI_BuildBoxFromStringf(0, "###pick text %lld", pick_idx);
+                        UI_Box* text = UI_BuildBoxFromStringf(UI_BoxFlag_Clip, "###pick text %lld", pick_idx);
                         UI_Parent(text) UI_PrefWidth(UI_Pct(1, 0)) UI_PrefHeight(UI_Pct(0.5f, 1)) {
                            UI_SetNextColorTag(Str8Lit("video"));
                            UI_Label(Str8SkipLastSlash(pick->path));
@@ -1935,7 +1935,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         // The name over when it is: either is cut short to fit.
                         UI_SetNextPrefWidth(UI_Pct(1, 0));
                         UI_SetNextChildLayoutAxis(Axis2_Y);
-                        UI_Box* text = UI_BuildBoxFromStringf(0, "###hit text %lld", row_idx);
+                        UI_Box* text = UI_BuildBoxFromStringf(UI_BoxFlag_Clip, "###hit text %lld", row_idx);
                         UI_Parent(text) UI_PrefWidth(UI_Pct(1, 0)) UI_PrefHeight(UI_Pct(0.5f, 1)) {
                            UI_SetNextColorTag(Str8Lit("video"));
                            UI_Label(video->name);
@@ -1944,19 +1944,20 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         }
                         UI_Spacer(UI_Px(8.0f * ui, 1));
 
-                        // Into the picks, or out of them again; in the middle of
-                        // the row's height.
-                        F32 pick_w = (F32)(S32)(72.0f * ui);
-                        F32 pick_h = (F32)(S32)(30.0f * ui);
+                        // Into the picks, or out of them again: a small pin, lit when
+                        // picked, in the middle of the row's height.
+                        F32 pick_w = (F32)(S32)(26.0f * ui);
+                        F32 pick_h = pick_w;
                         UI_SetNextPrefWidth(UI_Px(pick_w, 1));
                         UI_SetNextChildLayoutAxis(Axis2_Y);
                         UI_Box* column = UI_BuildBoxFromStringf(0, "###hit pick column %lld", row_idx);
                         UI_Parent(column) {
                            UI_Spacer(UI_Px((row_h - pick_h) * 0.5f, 1));
-                           pick_clicked = _FR_Button((pick_idx >= 0) ? Str8Lit("Picked") : Str8Lit("Pick"), pick_w, pick_h,
-                                                     "###hit pick %lld", row_idx);
+                           _fr_button_on = (pick_idx >= 0);
+                           _fr_button_icon = (pick_idx >= 0) ? Str8Lit("V") : Str8Lit("p");
+                           pick_clicked = _FR_Button(Str8Zero(), pick_w, pick_h, "###hit pick %lld", row_idx);
                         }
-                        UI_Spacer(UI_Px(pad, 1));
+                        UI_Spacer(UI_Px(pad * 0.5f, 1));
                      }
 
                      UI_Signal signal = UI_SignalFromBox(row_box);
