@@ -618,7 +618,9 @@ see"). One row a stage, filled in as it is measured.
 | After stage | ms to the picture (worst) | frames decoded for each | decoding, ms a frame | into pixels, ms | none was ready | longest frame, ms | opened in, ms |
 |---|---|---|---|---|---|---|---|
 | 0 (before) | 30 to 116 (133) | 3 to 158, mostly 20 to 60 | 1.0 to 1.7 | 2.9 | 0 | 34 | 43 |
-| 1, 2, 3, 5, 6, 7 together | | | | | | | |
+| 1, 2, 3, 5, 6, 7 together | 31 to 48, 80 to 100 for the far ones (100) | 9 to 35, up to 100 | 0.5 to 0.9 | 2.7 | 0 | 17 to 34 | 43 |
+
+In a drag, each half second now has 10 to 15 seeks asked for and as many shown (it was 16 to 25 asked, 1 to 3 shown). J: better.
 | 4 | | | | | | | |
 
 What stage 0 found (one x265 film, 1920 x 1040, on the processor): the
