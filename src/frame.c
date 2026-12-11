@@ -1998,8 +1998,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      }
                      UI_Spacer(UI_Px(2.0f, 1));
                      _fr_button_on = AUD_IsMuted();
-                     if (_FR_Button(AUD_IsMuted() ? Str8Lit("Muted") : PushStr8F(scratch.arena, "%.0f%%", AUD_Volume() * 100.0f),
-                                    (F32)(S32)(62.0f * ui), button_h, "###mute button")) {
+                     _fr_button_icon = Str8Lit("t");
+                     if (_FR_Button(AUD_IsMuted() ? Str8Lit("off") : PushStr8F(scratch.arena, "%.0f%%", AUD_Volume() * 100.0f),
+                                    (F32)(S32)(84.0f * ui), button_h, "###mute button")) {
                         AUD_SetMuted(!AUD_IsMuted());
                      }
                      UI_Spacer(UI_Px(2.0f, 1));

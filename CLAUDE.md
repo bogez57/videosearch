@@ -152,7 +152,7 @@ videos and the models are.
   then the whole video as a line, then buttons: Play or Pause, 10 seconds
   back and on, the time, how fast, loop, the volume, Pick and close,
   with pictures from the icon font (`data/fonts/Icons.ttf`: g play, r
-  pause, j and u the round arrows, q loop, p pin, x close, N search, C
+  pause, j and u the round arrows, q loop, t speaker (drawn into the font here), p pin, x close, N search, C
   folder). Results, Picks and Folders are tabs beside the search bar,
   the one in use lit.
 - The search bar is a line of text to edit: a cursor to move, selecting
