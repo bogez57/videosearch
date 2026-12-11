@@ -189,7 +189,7 @@ videos and the models are.
   green on the line, and a press on one makes it the clip. The player's
   bar is, as J asked, Resolve's order: one line for the whole video with
   the clip's ends on it (no close-up), the buttons, the reel at the
-  bottom. The video's line is zoomed with the mouse's wheel (`play_zoom`), and
+  bottom, each line under a title ("SOURCE VIDEO", "SEARCH REEL"). The video's line is zoomed with the mouse's wheel (`play_zoom`), and
   Shift with a drag on it marks another section (`play_select_drag`);
   a marked section is a pick at once (`_FR_PickSection`).
   To come: the same line for the picks.

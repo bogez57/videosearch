@@ -1988,7 +1988,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                }
             }
             F32        reel_h = (reel_count >= 2) ? (F32)(S32)(26.0f * ui) : 0;
-            F32        picture_h = Max(rows_h - reel_h - trim_h - controls_h, 1.0f);
+            F32        title_h = (F32)(S32)(20.0f * ui); // over each line, what it is: the source video, the reel
+            F32        titles_h = (reel_count >= 2) ? title_h * 2.0f : title_h;
+            F32        picture_h = Max(rows_h - reel_h - trim_h - controls_h - titles_h, 1.0f);
             F32        scale = Min(player_w / (F32)size.x, picture_h / (F32)size.y);
             Vec2F32    dim = V2F32((F32)(S32)((F32)size.x * scale), (F32)(S32)((F32)size.y * scale));
             F32        line_w = Max(player_w - pad * 2.0f, 1.0f);
@@ -2044,7 +2046,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                //- bgz: under the picture, a bar of its own colour with the
                // two lines and the buttons.
                UI_SetNextPrefWidth(UI_Px(player_w, 1));
-               UI_SetNextPrefHeight(UI_Px(reel_h + trim_h + controls_h, 1));
+               UI_SetNextPrefHeight(UI_Px(reel_h + trim_h + controls_h + titles_h, 1));
                UI_SetNextChildLayoutAxis(Axis2_Y);
                UI_SetNextColorTag(Str8Lit("panel_bar"));
                UI_Box* player_bar = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground, "###player bar");
@@ -2087,6 +2089,23 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   F32 over_x = pad + (F32)(S32)(64.0f * ui);
                   F32 over_w = Max(line_w - (F32)(S32)(176.0f * ui), 1.0f);
 
+                  // Over it, what it is: all of the video the clip is from.
+                  UI_SetNextPrefWidth(UI_Px(player_w, 1));
+                  UI_SetNextPrefHeight(UI_Px(title_h, 1));
+                  UI_SetNextChildLayoutAxis(Axis2_X);
+                  UI_Box* source_title = UI_BuildBoxFromStringf(0, "###source title");
+                  UI_Parent(source_title) UI_PrefHeight(UI_Pct(1, 1)) UI_FontSize(FR_UIFontSize((F32)(S32)(12.0f * ui))) {
+                     UI_Spacer(UI_Px(pad, 1));
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_SetNextColorTag(Str8Lit("dim"));
+                     UI_Label(Str8Lit("SOURCE VIDEO   "));
+                     UI_SetNextPrefWidth(UI_Pct(1, 0));
+                     UI_Label(app_state->play_name);
+                     UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                     UI_SetNextColorTag(Str8Lit("dim"));
+                     UI_Label(PushStr8F(scratch.arena, "all of it: %S", _FR_Clock(scratch.arena, duration_s)));
+                     UI_Spacer(UI_Px(pad, 1));
+                  }
                   UI_SetNextPrefWidth(UI_Px(player_w, 1));
                   UI_SetNextPrefHeight(UI_Px(trim_h, 1));
                   UI_Box* trim = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable | UI_BoxFlag_Scroll | UI_BoxFlag_Clip, "###trim");
@@ -2568,6 +2587,22 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   // start (_FR_UpdatePlaying).
                   UI_Spacer(UI_Px((controls_h - button_h) * 0.5f, 1));
                   if (reel_count >= 2) {
+                     UI_SetNextPrefWidth(UI_Px(player_w, 1));
+                     UI_SetNextPrefHeight(UI_Px(title_h, 1));
+                     UI_SetNextChildLayoutAxis(Axis2_X);
+                     UI_Box* reel_title = UI_BuildBoxFromStringf(0, "###reel title");
+                     UI_Parent(reel_title) UI_PrefHeight(UI_Pct(1, 1)) UI_FontSize(FR_UIFontSize((F32)(S32)(12.0f * ui))) {
+                        UI_Spacer(UI_Px(pad, 1));
+                        UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                        UI_SetNextColorTag(Str8Lit("dim"));
+                        UI_Label(Str8Lit("SEARCH REEL   "));
+                        UI_SetNextPrefWidth(UI_Pct(1, 0));
+                        UI_Label(PushStr8F(scratch.arena, "the first %llu hits, back to back", (unsigned long long)reel_count));
+                        UI_SetNextPrefWidth(UI_TextDim(1, 1));
+                        UI_SetNextColorTag(Str8Lit("dim"));
+                        UI_Label(_FR_Clock(scratch.arena, reel_s));
+                        UI_Spacer(UI_Px(pad, 1));
+                     }
                      F32 reel_gap = 2.0f;
                      F32 reel_per_s = Max(line_w - reel_gap * (F32)(reel_count - 1), 1.0f) / (F32)Max(reel_s, 0.1);
                      F32 block_h = (F32)(S32)(12.0f * ui);

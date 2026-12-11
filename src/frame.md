@@ -24,9 +24,11 @@ results and what they were found for (`results_arena`, `results_query`,
   name, its stretch, how well it matched as 1 to 100 (the hit's score
   times 100; "sound match" when it was found by its sound, "picture and
   sound match" when by both), its folder. A click plays it.
-- The player's bar, top to bottom, as Resolve has it: the whole video as
-  one line (`###trim`: the clip with its two ends to drag, the picks, the
-  other hits, where it is), the buttons, and at the bottom the reel. The
+- The player's bar, top to bottom, as Resolve has it: a title, "SOURCE
+  VIDEO" with the video's name and how long all of it is
+  (`###source title`), over the whole video as one line (`###trim`: the clip with its two ends to drag, the picks, the
+  other hits, where it is), the buttons, and at the bottom the reel, under its own title
+  ("SEARCH REEL", how many hits and how long, `###reel title`). The
   close-up line of the clip is gone: what is said of it below is of this
   one line. It shows the whole video, or less of it closer: the mouse's
   wheel over it (`play_zoom`, gone to a quarter of the way a frame towards
