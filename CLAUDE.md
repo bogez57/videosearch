@@ -142,9 +142,17 @@ videos and the models are.
   volume are `VID_SetSpeed` and `AUD_SetVolume`, added to the video and
   audio layers here. Backspace, and typing after a click on
   the search bar, edit the search while a clip plays.
-- The player by the mouse, as YouTube's: a double click on the picture's
-  left or right half skips 10 seconds, and under the line are buttons for
-  Play or Pause, 10 seconds back and on, the time, Loop and Mute.
+- The player by the mouse: it opens at the right of the list, which
+  stays, so another row's click plays that one there. A double click on
+  the picture's left or right half skips 10 seconds; under the picture
+  the clip is shown close up with its ends to drag longer or shorter,
+  then the whole video as a line, then buttons: Play or Pause, 10 seconds
+  back and on, the time, how fast, Loop, Mute, Pick and Close.
+- This container can check that `frame.c` and the other files that are
+  not Windows' own parse and type-check: `clang -fsyntax-only
+  -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
+  paths and empty stand-ins for the headers it can't find; the errors
+  left are in `audio_wasapi.c` and `picker_win32.c` only.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For

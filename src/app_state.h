@@ -104,6 +104,11 @@ struct App_State {
    U64        play_back_us; // backwards, when it last went back
    U64        play_skip_us;  // when a double click on the picture last skipped
    B32        play_skip_eat; // that double click's second click is not a pause
+   SRCH_Hit   play_from;      // the clip as it was when opened, untrimmed: which row it is
+   F64        play_view0_s;   // what the close-up line under the picture shows, from and to
+   F64        play_view1_s;
+   B32        play_close;     // the player's Close was clicked: closed at the next frame's start
+   B32        play_trim_drag; // one of the clip's ends is being dragged: the close-up stays as it is
 
    // A line of text shown for a few seconds: a folder added, a folder
    // refused. Always a string that lasts (a literal).

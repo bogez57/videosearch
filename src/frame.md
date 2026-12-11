@@ -25,34 +25,42 @@ results and what they were found for (`results_arena`, `results_query`,
   times 100; "sound match" when it was found by its sound, "picture and
   sound match" when by both), its folder. A click plays it.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
-  (`src/video`) in the list's place, from the clip's start; `_FR_UpdatePlaying` stops it
+  (`src/video`) at the right of the list, which stays (`###content`: the
+  list's column, narrower, then `###player column`), from the clip's
+  start. A click on another row plays that one there; the row whose clip
+  is open is lit (`play_from`, `play_pick`). `_FR_UpdatePlaying` stops it
   at the clip's end, once (`play_to_end`), or starts it again while
-  `play_loop` is on; `_FR_StopPlaying`. While a clip is open the keys are
-  the player's: Space (or a click) pauses and plays; J K L shuttle
-  (`_FR_Shuttle`, `play_shuttle`): L plays and again twice as fast up to 8
-  (`VID_SetSpeed`, not heard above 1), J the same backwards (paused, a
-  seek back every tenth of a second), K stops; comma and period, or J and
-  L with K held, step a frame (`play_fps`, from `VID_DecoderMediaInfo`);
-  Left and Right go 5 seconds, with Shift 1; Home and End go to the clip's
-  ends; Ctrl+/ loops; Up and Down are the volume (`AUD_SetVolume`) and M
-  mutes, everything; Esc goes back to the hits. The status line has where
-  it is to the frame (`_FR_Timecode`). Backspace edits the search all the
-  same, and a click on the search bar gives it the typing until Esc: a
-  changed search stops the clip and shows the hits. A double
-  click on the picture's left half goes back 10 seconds, on its right
-  half on 10, and each click more another 10 (`play_skip_us`,
-  `play_skip_eat`). Under the line are the buttons (`###player_controls`):
-  Play or Pause, 10 seconds back and on, the time, Loop and Mute. Under
-  the picture
-  is the whole video as a line (`###timeline`, its pieces floating boxes at
-  their places): the clip played on it, the search's other clips in the
-  same video, and where it is now. A press or a drag on it seeks there.
-  I and O make the clip start or end where the video is, and P puts it
-  among the picks; a clip that is a pick (`play_pick`) is changed there
-  too.
+  `play_loop` is on; `_FR_StopPlaying`.
+- The player's column, from the top: the picture (a click pauses and
+  plays; a double click on its left half goes back 10 seconds, on its
+  right half on 10, each click more another 10: `play_skip_us`,
+  `play_skip_eat`); the clip close up (`###trim`: the clip with as much
+  again on either side, `play_view0_s` to `play_view1_s`, its ends
+  handles that are dragged to make it longer or shorter, the picture
+  going with them, and a press elsewhere on it seeks; what it shows stays
+  while an end is dragged, `play_trim_drag`); the whole video as a line
+  (`###timeline`: the clip, the search's other clips in the same video,
+  where it is now, a press or a drag seeks); and the buttons
+  (`###player_controls`): Play or Pause, 10 seconds back and on, the
+  time, how fast, Loop, Mute, Pick (the clip as it is now, trimmed) and
+  Close (`play_close`: at the next frame's start, since this frame still
+  draws the picture). `_fr_button_on` makes the next `_FR_Button` lit.
+- The player's keys, while a clip is open: Space pauses and plays; J K L
+  shuttle (`_FR_Shuttle`, `play_shuttle`): L plays and again twice as
+  fast up to 8 (`VID_SetSpeed`, not heard above 1), J the same backwards
+  (paused, a seek back every tenth of a second), K stops; comma and
+  period, or J and L with K held, step a frame (`play_fps`, from
+  `VID_DecoderMediaInfo`); Left and Right go 5 seconds, with Shift 1;
+  Home and End go to the clip's ends; Ctrl+/ loops; Up and Down are the
+  volume (`AUD_SetVolume`) and M mutes, everything; I and O make the clip
+  start or end where the video is, and P puts it among the picks; a clip
+  that is a pick is changed there too; Esc closes the player. The status
+  line has where it is to the frame (`_FR_Timecode`). Backspace edits the
+  search all the same, and a click on the search bar gives it the typing
+  until Esc: a changed search closes the player.
 - The picks (`src/picks`): each hit's row has a Pick button, which puts it
   among them or takes it out again. The Picks button beside the search bar
-  shows them in the list's place (`picks_open`), in their order, each with
+  shows them in the hits' place (`picks_open`), beside the player too, in their order, each with
   Up, Down and Remove; a click plays one. "Send to Resolve..." asks where
   to save (`PICK_SaveFile`) and writes them as a timeline (`PCK_Export`).
 - The Folders panel, in the list's place when `folders_open` is set (the
