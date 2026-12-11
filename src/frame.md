@@ -29,7 +29,7 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   VIDEO" with the video's name and how long all of it is
   (`###source title`), over the whole video as one line (`###trim`: the clip with its two ends to drag, the picks, the
   other hits, where it is), the buttons, and at the bottom the reel, under its own title
-  ("SEARCH REEL", how many hits and how long, `###reel title`). The
+  ("SEARCH REEL" or "PICKS REEL", how many clips and how long, `###reel title`). The
   close-up line of the clip is gone: what is said of it below is of this
   one line. It shows the whole video, or less of it closer: the mouse's
   wheel over it (`play_zoom`, gone to a quarter of the way a frame towards
@@ -62,9 +62,13 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   UI is built (`UND_Track`), a drag held back until it is over; what
   opens another clip or closes the player sets `undo->moved_on`, so that
   is no step.
-- The reel: the search's first `_FR_REEL_CAP` hits that are clips, back
-  to back (`_FR_ReelHas`, `_FR_ReelIdx`, `_FR_ReelOpen`). A new search
-  opens its first hit, stopped, with what is typed still going to the
+- The reel: clips back to back (`_FR_ReelGet`, made again where it is
+  wanted; `_FR_ReelIdx`, `_FR_ReelOpen`). With a pick folder open in the
+  list, its picks that have two ends, in their order (up to
+  `_FR_REEL_CAP`; the open one told by `play_pick`, so trimming it keeps
+  it); else the search's first `_FR_REEL_HITS` hits that are clips. A
+  double click on a pick folder opens its first pick, stopped. A new
+  search opens its first hit, stopped, with what is typed still going to the
   search bar (`play_auto`: until a row is clicked, the next search opens
   its own). In the player's bar, above the close-up, `###reel` has each
   hit as wide as it is long, the open one lit, and where it is; a press

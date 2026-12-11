@@ -192,7 +192,8 @@ videos and the models are.
   bottom, each line under a title ("SOURCE VIDEO", "SEARCH REEL"). The video's line is zoomed with the mouse's wheel (`play_zoom`), and
   Shift with a drag on it marks another section (`play_select_drag`);
   a marked section is a pick at once (`_FR_PickSection`).
-  To come: the same line for the picks.
+  A pick folder open in the list is the reel instead ("PICKS REEL", its
+  picks in order, `_FR_ReelGet`; type-checked, not yet tried).
 - The jog (type-checked, not yet tried): a little
   ball between < and > beside the 10 second buttons; pressed and dragged
   sideways it goes a frame for every 5 pixels, as Resolve's jog does

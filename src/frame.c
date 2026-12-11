@@ -353,46 +353,83 @@ _FR_Shuttle(App_State* app_state, F64 shuttle) {
    VID_SetPlaying(video, shuttle > 0);
 }
 
-// The reel is the search's first hits that are clips, in the order they
-// were found, played and scrubbed as if they were one video.
-#define _FR_REEL_CAP 30
+// The reel: clips played and scrubbed as if they were one video. With a
+// pick folder open in the list, its picks, in their order; else the
+// search's first hits that are clips, in the order they were found.
+#define _FR_REEL_CAP 200
+#define _FR_REEL_HITS 30
 
-internal B32
-_FR_ReelHas(App_State* app_state, U64 idx) {
-   SRCH_Results* results = &app_state->results;
-   return (app_state->results_library_gen == app_state->library->generation && idx < Min(results->count, _FR_REEL_CAP) &&
-           results->v[idx].end_s > results->v[idx].start_s);
+typedef struct _FR_Reel _FR_Reel;
+struct _FR_Reel {
+   B32      of_picks;
+   U64      count;
+   SRCH_Hit v[_FR_REEL_CAP];
+   String8  paths[_FR_REEL_CAP];
+   U64      picks[_FR_REEL_CAP]; // of picks: which one, +1
+};
+
+internal _FR_Reel*
+_FR_ReelGet(App_State* app_state, Arena* arena) {
+   _FR_Reel*  reel = PushArray(arena, _FR_Reel, 1);
+   PCK_Picks* picks = app_state->picks;
+   reel->of_picks = (app_state->picks_open && app_state->picks_folder_open);
+   if (reel->of_picks) {
+      String8 folder = Str8(app_state->picks_folder, app_state->picks_folder_size);
+      for (U64 i = 0; i < picks->count && reel->count < _FR_REEL_CAP; i += 1) {
+         PCK_Pick* pick = &picks->v[i];
+         if (Str8Match(pick->query, folder, 0) && pick->end_s > pick->start_s) {
+            SRCH_Hit* hit = &reel->v[reel->count];
+            hit->start_s = pick->start_s;
+            hit->end_s = pick->end_s;
+            hit->best_s = pick->best_s;
+            reel->paths[reel->count] = pick->path;
+            reel->picks[reel->count] = i + 1;
+            reel->count += 1;
+         }
+      }
+   } else if (app_state->results_library_gen == app_state->library->generation) {
+      SRCH_Results* results = &app_state->results;
+      for (U64 i = 0; i < Min(results->count, _FR_REEL_HITS); i += 1) {
+         if (results->v[i].end_s > results->v[i].start_s) {
+            reel->v[reel->count] = results->v[i];
+            reel->paths[reel->count] = app_state->library->videos[results->v[i].video_idx].path;
+            reel->count += 1;
+         }
+      }
+   }
+   return reel;
 }
 
-// Which of the results the clip that is open is, if it is on the reel. -1: it is not.
+// Which of the reel's clips the one that is open is. -1: none.
 internal S64
-_FR_ReelIdx(App_State* app_state) {
+_FR_ReelIdx(App_State* app_state, _FR_Reel* reel) {
    S64 result = -1;
-   if (app_state->play_video != 0) {
-      for (U64 i = 0; i < _FR_REEL_CAP && result < 0; i += 1) {
-         if (_FR_ReelHas(app_state, i)) {
-            SRCH_Hit* hit = &app_state->results.v[i];
-            if (hit->start_s == app_state->play_from.start_s && hit->end_s == app_state->play_from.end_s &&
-                Str8Match(app_state->library->videos[hit->video_idx].path, app_state->play_path, 0)) {
-               result = (S64)i;
-            }
-         }
+   for (U64 i = 0; app_state->play_video != 0 && i < reel->count && result < 0; i += 1) {
+      // A pick stays itself when its ends are dragged.
+      B32 same = reel->of_picks ? (reel->picks[i] == app_state->play_pick)
+                                : (reel->v[i].start_s == app_state->play_from.start_s && reel->v[i].end_s == app_state->play_from.end_s &&
+                                   Str8Match(reel->paths[i], app_state->play_path, 0));
+      if (same) {
+         result = (S64)i;
       }
    }
    return result;
 }
 
-// Opens the reel's idx'th hit at time_s of its video, playing at shuttle
+// Opens the reel's idx'th clip at time_s of its video, playing at shuttle
 // or stopped (0). What is typed goes where it went.
 internal void
 _FR_ReelOpen(App_State* app_state, U64 idx, F64 time_s, F64 shuttle) {
-   if (_FR_ReelHas(app_state, idx)) {
-      SRCH_Hit* hit = &app_state->results.v[idx];
-      String8   path = app_state->library->videos[hit->video_idx].path;
+   Temp      scratch = ScratchBegin(0, 0);
+   _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+   if (idx < reel->count) {
+      SRCH_Hit* hit = &reel->v[idx];
+      String8   path = reel->paths[idx];
       B32       search_focused = app_state->search_focused;
       F64       resume = app_state->play_scrub_resume;
       B32       was_auto = app_state->play_auto;
-      _FR_PlayClip(app_state, path, hit, PCK_Find(app_state->picks, path, hit->start_s, hit->end_s));
+      _FR_PlayClip(app_state, path, hit,
+                   reel->of_picks ? (S64)reel->picks[idx] - 1 : PCK_Find(app_state->picks, path, hit->start_s, hit->end_s));
       app_state->search_focused = search_focused;
       app_state->play_auto = was_auto;
       if (app_state->play_video != 0) {
@@ -404,6 +441,7 @@ _FR_ReelOpen(App_State* app_state, U64 idx, F64 time_s, F64 shuttle) {
          _FR_Shuttle(app_state, shuttle);
       }
    }
+   ScratchEnd(scratch);
 }
 
 // Once a frame: the frame that is due into the player's texture, and the
@@ -429,14 +467,15 @@ _FR_UpdatePlaying(App_State* app_state) {
       if (app_state->play_loop && played_past) {
          VID_Seek(video, clip->start_s);
       } else if (app_state->play_to_end && VID_IsPlaying(video) && at_s >= clip->end_s) {
-         // On to the reel's next hit, if this is one of them and not the last.
-         S64 reel_idx = app_state->play_reel ? _FR_ReelIdx(app_state) : -1;
-         U64 next = (U64)(reel_idx + 1);
-         while (reel_idx >= 0 && next < _FR_REEL_CAP && !_FR_ReelHas(app_state, next)) {
-            next += 1;
-         }
-         if (reel_idx >= 0 && next < _FR_REEL_CAP) {
-            _FR_ReelOpen(app_state, next, app_state->results.v[next].start_s, Max(app_state->play_shuttle, 1.0));
+         // On to the reel's next clip, if this is one of them and not the last.
+         Temp      scratch = ScratchBegin(0, 0);
+         _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+         S64       reel_idx = app_state->play_reel ? _FR_ReelIdx(app_state, reel) : -1;
+         B32       on = (reel_idx >= 0 && (U64)reel_idx + 1 < reel->count);
+         F64       next_s = on ? reel->v[reel_idx + 1].start_s : 0;
+         ScratchEnd(scratch);
+         if (on) {
+            _FR_ReelOpen(app_state, (U64)reel_idx + 1, next_s, Max(app_state->play_shuttle, 1.0));
             return;
          }
          _FR_Shuttle(app_state, 0);
@@ -709,17 +748,16 @@ _FR_Input(App_State* app_state) {
       while (Core_WM_KeyPress(events, window, 0, WM_Key_PageDown)) reel_step += 1;
       while (Core_WM_KeyPress(events, window, 0, WM_Key_PageUp)) reel_step -= 1;
       if (reel_step != 0) {
-         S64 to = _FR_ReelIdx(app_state);
-         if (to >= 0) {
-            for (S64 i = to + reel_step; i >= 0 && i < _FR_REEL_CAP; i += reel_step) {
-               if (_FR_ReelHas(app_state, (U64)i)) {
-                  app_state->play_reel_go = (U64)i + 1;
-                  app_state->play_reel_go_s = app_state->results.v[i].start_s;
-                  app_state->play_reel_go_play = Max(app_state->play_shuttle, 0.0);
-                  break;
-               }
-            }
+         Temp      scratch = ScratchBegin(0, 0);
+         _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+         S64       from = _FR_ReelIdx(app_state, reel);
+         S64       to = from + reel_step;
+         if (from >= 0 && to >= 0 && to < (S64)reel->count) {
+            app_state->play_reel_go = (U64)to + 1;
+            app_state->play_reel_go_s = reel->v[to].start_s;
+            app_state->play_reel_go_play = Max(app_state->play_shuttle, 0.0);
          }
+         ScratchEnd(scratch);
       }
       // Home and End: the clip's start and end, or the video's without one.
       B32 has_clip = (clip->end_s > clip->start_s);
@@ -904,13 +942,13 @@ _FR_UpdateResults(App_State* app_state) {
       // A new search shows its first hit, stopped, with the reel under it -
       // unless a clip that was picked is open.
       if (!same_query && query.size != 0 && (app_state->play_video == 0 || app_state->play_auto)) {
-         for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
-            if (_FR_ReelHas(app_state, i)) {
-               _FR_ReelOpen(app_state, i, results->v[i].start_s, 0);
-               app_state->play_auto = (app_state->play_video != 0);
-               break;
-            }
+         Temp      scratch = ScratchBegin(0, 0);
+         _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+         if (reel->count != 0) {
+            _FR_ReelOpen(app_state, 0, reel->v[0].start_s, 0);
+            app_state->play_auto = (app_state->play_video != 0);
          }
+         ScratchEnd(scratch);
       }
       // More frames found while the query stays the same keep the list where
       // it was scrolled to.
@@ -1883,15 +1921,13 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
             F32        trim_h = (F32)(S32)(44.0f * ui);
             F32        main_h = (F32)(S32)(26.0f * ui); // of that, the line's own: under it is its overview
             F32        controls_h = (F32)(S32)(48.0f * ui);
-            // The reel's line, when there are two hits or more to put on it.
-            S64 reel_idx = _FR_ReelIdx(app_state);
-            U64 reel_count = 0;
-            F64 reel_s = 0;
-            for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
-               if (_FR_ReelHas(app_state, i)) {
-                  reel_count += 1;
-                  reel_s += app_state->results.v[i].end_s - app_state->results.v[i].start_s;
-               }
+            // The reel's line, when there are two clips or more to put on it.
+            _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+            S64       reel_idx = _FR_ReelIdx(app_state, reel);
+            U64       reel_count = reel->count;
+            F64       reel_s = 0;
+            for (U64 i = 0; i < reel->count; i += 1) {
+               reel_s += reel->v[i].end_s - reel->v[i].start_s;
             }
             F32        reel_h = (reel_count >= 2) ? (F32)(S32)(26.0f * ui) : 0;
             F32        title_h = (F32)(S32)(20.0f * ui); // over each line, what it is: the source video, the reel
@@ -2335,12 +2371,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            Core_WM_SetCursorHidden(1);
                            app_state->play_jog_s = VID_Position(video);
                            if (jog_reel) {
-                              SRCH_Hit* hit = &app_state->results.v[reel_idx];
+                              SRCH_Hit* hit = &reel->v[reel_idx];
                               app_state->play_jog_s = Clamp(0.0, VID_Position(video) - hit->start_s, hit->end_s - hit->start_s);
                               for (S64 i = 0; i < reel_idx; i += 1) {
-                                 if (_FR_ReelHas(app_state, (U64)i)) {
-                                    app_state->play_jog_s += app_state->results.v[i].end_s - app_state->results.v[i].start_s;
-                                 }
+                                 app_state->play_jog_s += reel->v[i].end_s - reel->v[i].start_s;
                               }
                            }
                            app_state->play_jog_frames = 0;
@@ -2357,9 +2391,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                                  F64 left_s = Clamp(0.0, app_state->play_jog_s + (F64)frames / app_state->play_fps, reel_s);
                                  S64 to_idx = -1;
                                  F64 to_s = 0;
-                                 for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
-                                    if (!_FR_ReelHas(app_state, i)) continue;
-                                    SRCH_Hit* hit = &app_state->results.v[i];
+                                 for (U64 i = 0; i < reel->count; i += 1) {
+                                    SRCH_Hit* hit = &reel->v[i];
                                     to_idx = (S64)i;
                                     to_s = hit->start_s + Min(left_s, hit->end_s - hit->start_s);
                                     if (left_s < hit->end_s - hit->start_s) break;
@@ -2501,9 +2534,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         UI_Spacer(UI_Px(pad, 1));
                         UI_SetNextPrefWidth(UI_TextDim(1, 1));
                         UI_SetNextColorTag(Str8Lit("dim"));
-                        UI_Label(Str8Lit("SEARCH REEL   "));
+                        UI_Label(reel->of_picks ? Str8Lit("PICKS REEL   ") : Str8Lit("SEARCH REEL   "));
                         UI_SetNextPrefWidth(UI_Pct(1, 0));
-                        UI_Label(PushStr8F(scratch.arena, "the first %llu hits, back to back", (unsigned long long)reel_count));
+                        UI_Label(reel->of_picks ? PushStr8F(scratch.arena, "%S: %llu picks, back to back",
+                                                            Str8(app_state->picks_folder, app_state->picks_folder_size),
+                                                            (unsigned long long)reel_count)
+                                                : PushStr8F(scratch.arena, "the first %llu hits, back to back", (unsigned long long)reel_count));
                         UI_SetNextPrefWidth(UI_TextDim(1, 1));
                         UI_SetNextColorTag(Str8Lit("dim"));
                         UI_Label(_FR_Clock(scratch.arena, reel_s));
@@ -2515,16 +2551,15 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      F32 mid = (F32)(S32)(reel_h * 0.5f);
                      UI_SetNextPrefWidth(UI_Px(player_w, 1));
                      UI_SetNextPrefHeight(UI_Px(reel_h, 1));
-                     UI_Box* reel = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###reel");
-                     F32     mouse_x = UI_Mouse().x - reel->rect.x0;
+                     UI_Box* reel_box = UI_BuildBoxFromStringf(UI_BoxFlag_Clickable, "###reel");
+                     F32     mouse_x = UI_Mouse().x - reel_box->rect.x0;
                      S64     mouse_idx = -1; // the hit the mouse is on, and where in its video
                      F64     mouse_s = 0;
-                     UI_Parent(reel) {
-                        // The last built is drawn first: where it is now, then the hits.
+                     UI_Parent(reel_box) {
+                        // The last built is drawn first: where it is now, then the clips.
                         F32 x = pad;
-                        for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
-                           if (!_FR_ReelHas(app_state, i)) continue;
-                           SRCH_Hit* hit = &app_state->results.v[i];
+                        for (U64 i = 0; i < reel->count; i += 1) {
+                           SRCH_Hit* hit = &reel->v[i];
                            F32       w = (F32)(hit->end_s - hit->start_s) * reel_per_s;
                            if ((S64)i == reel_idx) {
                               F32 now_x = x + (F32)Clamp(0.0, VID_Position(video) - hit->start_s, hit->end_s - hit->start_s) * reel_per_s;
@@ -2540,9 +2575,8 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            x += w + reel_gap;
                         }
                         x = pad;
-                        for (U64 i = 0; i < _FR_REEL_CAP; i += 1) {
-                           if (!_FR_ReelHas(app_state, i)) continue;
-                           SRCH_Hit* hit = &app_state->results.v[i];
+                        for (U64 i = 0; i < reel->count; i += 1) {
+                           SRCH_Hit* hit = &reel->v[i];
                            F32       w = (F32)(hit->end_s - hit->start_s) * reel_per_s;
                            UI_SetNextRect(R2F32P(x, mid - block_h * 0.5f, Max(x + w, x + 1.0f), mid + block_h * 0.5f));
                            UI_SetNextColorTag(((S64)i == reel_idx) ? Str8Lit("timeline_clip") : Str8Lit("timeline_other"));
@@ -2550,7 +2584,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            x += w + reel_gap;
                         }
                      }
-                     UI_Signal reel_signal = UI_SignalFromBox(reel);
+                     UI_Signal reel_signal = UI_SignalFromBox(reel_box);
                      if (mouse_idx >= 0 && (UI_Pressed(reel_signal) || UI_Dragging(reel_signal))) {
                         if (UI_Pressed(reel_signal) && app_state->play_shuttle > 0) {
                            app_state->play_scrub_resume = app_state->play_shuttle;
@@ -2758,6 +2792,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
          app_state->picks_open = 1;
          app_state->folders_open = 0;
          MemoryZeroStruct(&app_state->picks_scroll);
+         // Its first pick in the player, stopped, with the folder as the reel.
+         _FR_Reel* reel = _FR_ReelGet(app_state, scratch.arena);
+         if (reel->count != 0) {
+            _FR_ReelOpen(app_state, 0, reel->v[0].start_s, 0);
+            app_state->play_auto = (app_state->play_video != 0);
+         }
       }
       if (play >= 0) {
          PCK_Pick* pick = &picks->v[play];
