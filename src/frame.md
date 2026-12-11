@@ -44,8 +44,7 @@ results and what they were found for (`results_arena`, `results_query`,
   little ball between < and >. A press on any of it stops the video, and
   a drag sideways from there goes a frame for every 5 pixels
   (`play_jog_x`, `play_jog_s`, `play_jog_frames`, sought with `VID_Scrub`
-  when the frame changes). Its grooves turn with the video, as if it
-  rolled a frame's pixels a frame.
+  when the frame changes).
 - The volume: the speaker button mutes, and a slider beside it
   (`###volume slider`) is pressed, dragged or turned with the wheel.
 - Undo: Ctrl+Z steps back through what was edited (a pick added, taken

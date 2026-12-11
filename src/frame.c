@@ -2220,12 +2220,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      // The jog, as Resolve's: a little ball between < and >.
                      // Pressed and dragged sideways it goes a frame for
                      // every few pixels the mouse moves, stopped, from where
-                     // it was. Its grooves turn with the video, as if it
-                     // rolled a frame's pixels a frame.
+                     // it was.
                      {
                         F32 frame_px = Max((F32)(S32)(5.0f * ui), 3.0f);
                         F32 arrow_w = (F32)(S32)(12.0f * ui);
-                        F32 ball_d = (F32)(S32)(22.0f * ui);
+                        F32 ball_d = (F32)(S32)(14.0f * ui);
                         UI_Spacer(UI_Px(gap, 1));
                         UI_SetNextPrefWidth(UI_Px(ball_d + 2.0f * arrow_w, 1));
                         UI_SetNextChildLayoutAxis(Axis2_X);
@@ -2244,29 +2243,12 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_Parent(column) {
                               UI_Spacer(UI_Pct(1, 0));
                               UI_SetNextPrefHeight(UI_Px(ball_d, 1));
-                              UI_SetNextColorTag(Str8Lit("button"));
-                              UI_Box* ball = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_DrawBorder | UI_BoxFlag_Clip, "###jog ball");
+                              UI_SetNextColorTag(Str8Lit("timeline_now"));
+                              UI_Box* ball = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground, "###jog ball");
                               for EachEnumVal(Corner, corner) {
                                  ball->corner_radii[corner] = ball_d * 0.5f;
                               }
-                              if (jog_hot) {
-                                 ball->background_color = UI_ThemeColor(Str8Lit("button hot"), UI_ColorSlot_Background);
-                              }
-                              UI_Parent(ball) {
-                                 F32 r = ball_d * 0.5f;
-                                 F64 turn = VID_Position(video) * app_state->play_fps * (F64)frame_px / (F64)r;
-                                 for (S32 g = 0; g < 4; g += 1) {
-                                    F64 angle = turn + (F64)g * 3.14159265358979 * 0.5;
-                                    F32 facing = (F32)cos(angle); // 1 towards the eye, under 0 round the back
-                                    if (facing <= 0) continue;
-                                    F32 x = r + r * 0.8f * (F32)sin(angle);
-                                    F32 half_h = r * 0.55f * (F32)sqrt(Max(1.0f - ((x - r) / r) * ((x - r) / r), 0.0f));
-                                    UI_SetNextRect(R2F32P(x - 0.75f, r - half_h, x + 0.75f, r + half_h));
-                                    UI_Box* groove = UI_BuildBoxFromStringf(UI_BoxFlag_Floating | UI_BoxFlag_DrawBackground, "###jog groove %d", g);
-                                    groove->background_color = UI_ThemeColor(Str8Lit("timeline_now"), UI_ColorSlot_Background);
-                                    groove->background_color.w = 0.2f + 0.6f * facing;
-                                 }
-                              }
+                              ball->background_color.w = jog_hot ? 1.0f : 0.7f;
                               UI_Spacer(UI_Pct(1, 0));
                            }
                            UI_SetNextPrefWidth(UI_Px(arrow_w, 1));
