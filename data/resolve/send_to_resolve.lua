@@ -112,6 +112,12 @@ for n, pick in ipairs(picks) do
          last = (tonumber(clip:GetClipProperty("Frames")) or 1) - 1
       end
       infos[#infos + 1] = {mediaPoolItem = clip, startFrame = first, endFrame = math.max(last, first)}
+      -- What Resolve knows of the video, for the log: to see where its frames are counted from.
+      print(string.format("VIDEOSEARCH CLIP %d asked %d to %d ms, frames %d to %d; FPS %s, Frames %s, Start %s, End %s, Start TC %s, End TC %s, Duration %s",
+                          n, pick.start_ms, pick.end_ms, first, math.max(last, first), tostring(clip:GetClipProperty("FPS")),
+                          tostring(clip:GetClipProperty("Frames")), tostring(clip:GetClipProperty("Start")),
+                          tostring(clip:GetClipProperty("End")), tostring(clip:GetClipProperty("Start TC")),
+                          tostring(clip:GetClipProperty("End TC")), tostring(clip:GetClipProperty("Duration"))))
       lines[#lines + 1] = n
    end
 end
@@ -122,6 +128,13 @@ end
 local added = pool:AppendToTimeline(infos)
 if added == nil then
    return fail("Resolve would not add the clips to the timeline \"" .. timeline:GetName() .. "\".")
+end
+for i, item in ipairs(objects(added)) do
+   local ok, source_start = pcall(function() return item:GetSourceStartFrame() end)
+   local ok2, source_end = pcall(function() return item:GetSourceEndFrame() end)
+   print(string.format("VIDEOSEARCH PUT %d: source frames %s to %s, left offset %s, duration %s", lines[i] or -1,
+                       tostring(ok and source_start), tostring(ok2 and source_end), tostring(item:GetLeftOffset()),
+                       tostring(item:GetDuration())))
 end
 for _, n in ipairs(lines) do
    print("VIDEOSEARCH SENT " .. n)
