@@ -338,13 +338,14 @@ _VID_DecodeThread(void* p) {
 }
 
 internal VID_Video*
-VID_Open(String8 path) {
+VID_Open(String8 path, B32 on_card) {
    VID_Video* result = 0;
 
    Arena*          arena = ArenaAlloc();
    VID_DecoderInfo info = {0};
    U64             open_began_us = NowTimeUS();
-   VID_Decoder*    decoder = VID_DecoderOpen(arena, path, VID_MAX_DIM, AUD_SAMPLE_RATE, &info);
+   VID_Decoder*    decoder = on_card ? VID_DecoderOpenOnCard(arena, path, VID_MAX_DIM, AUD_SAMPLE_RATE, &info)
+                                     : VID_DecoderOpen(arena, path, VID_MAX_DIM, AUD_SAMPLE_RATE, &info);
    F64             open_ms = (F64)(NowTimeUS() - open_began_us) / 1000.0;
    if (decoder != 0 && (info.size.x <= 0 || info.size.y <= 0)) {
       LogUserErrorF("%S has no picture to show\n", path);

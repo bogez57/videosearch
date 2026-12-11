@@ -184,6 +184,7 @@ _EntryPoint(CmdLine* cmdline) {
       String8 data = PushStr8F(scratch.arena, "%S\\..\\data", GetProcessInfo()->binary_path);
       String8 model_name = Str8Lit("mobileclip_blt");
       B32     use_gpu = !CmdLineHasFlag(cmdline, Str8Lit("cpu"));
+      app_state.use_gpu = use_gpu;
       app_state.model = EMB_Open(PushStr8F(scratch.arena, "%S\\models\\%S", data, model_name),
                                  PushStr8F(scratch.arena, "%S\\clip\\bpe_merges.txt", data),
                                  PushStr8F(scratch.arena, "%S\\clip\\any_words.txt", data), use_gpu);

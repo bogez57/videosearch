@@ -47,7 +47,8 @@ place, only the last time asked for meanwhile is gone to, and a scrub's
 frame is shown at once even while playing, with the keyframe before it
 shown meanwhile only when the frame is slow to come
 (`_VID_PREVIEW_WAIT_US`: shown at once, every scrub flashed back to it);
-and faster than 1x one frame
+the player decodes on the graphics card unless `--cpu` (`VID_Open`'s
+`on_card`, stage 4); and faster than 1x one frame
 is made into pixels for each the screen shows (`_VID_SHOWN_A_SECOND`,
 `decode_speed`).
 

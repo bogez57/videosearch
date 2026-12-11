@@ -35,8 +35,9 @@ internal B32 VID_NameIsVideo(String8 name);
 
 // Opens the file and starts decoding it. The video is paused at its start,
 // and its first frame is in the texture by the first or second VID_Update.
-// 0 if it could not be opened, and why is logged.
-internal VID_Video* VID_Open(String8 path);
+// 0 if it could not be opened, and why is logged. With on_card the graphics
+// card decodes it, and the processor if the card can't.
+internal VID_Video* VID_Open(String8 path, B32 on_card);
 internal void       VID_Close(VID_Video* video);
 
 // Black until the first frame is in. As long as the video is open.

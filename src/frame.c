@@ -248,7 +248,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
    B32 same_video = (app_state->play_video != 0 && Str8Match(app_state->play_path, path, 0));
    if (!same_video) {
       _FR_StopPlaying(app_state);
-      app_state->play_video = VID_Open(path);
+      app_state->play_video = VID_Open(path, app_state->use_gpu);
    }
    app_state->search_focused = 0;
    if (app_state->play_video == 0) {

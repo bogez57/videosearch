@@ -17,6 +17,7 @@ struct App_State {
    Arena*       frame_arena; // cleared at the end of every frame
    WM_EventList events;      // this frame's, on frame_arena
    B32          quit;
+   B32          use_gpu; // --cpu was not given: the indexer, the models and the player use the graphics card
 
    // Text. A change in the window's size changes every size text is drawn
    // at, and the font cache is emptied of the old ones - see _FR_BeginText

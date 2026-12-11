@@ -176,8 +176,10 @@ videos and the models are.
   measured: one opening a click, the picture before the sound after a
   seek, frames nothing depends on left undecoded on the way to a time, a
   frame's step without a seek, scrubs finished one at a time, and fast
-  play that only makes the frames it shows. Stage 4, the graphics card's
-  decoder in the player, waits for numbers that ask for it.
+  play that only makes the frames it shows; then measured: in a drag
+  every seek asked for is shown, 10 to 15 each half second, in 31 to 48
+  ms. Stage 4, the graphics card's decoder in the player, is in and not
+  yet measured.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For
