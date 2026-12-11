@@ -1424,10 +1424,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
 
       F32 rows_h = Max(window_dim.y - search_h - bar_h * 2.0f, 0);
 
-      //- bgz: under the bars, the list, and - while a clip is open - the
-      // player at its right. A click on another row plays that one there.
+      //- bgz: under the bars, the list, and the player at its right, empty
+      // until a clip is open. A click on another row plays that one there.
       B32 was_playing = (app_state->play_video != 0);
-      F32 player_w = was_playing ? (F32)(S32)(window_dim.x * 0.58f) : 0;
+      F32 player_w = (F32)(S32)(window_dim.x * 0.58f);
       F32 list_w = window_dim.x - player_w;
       UI_SetNextPrefWidth(UI_Px(window_dim.x, 1));
       UI_SetNextPrefHeight(UI_Px(rows_h, 1));
@@ -2736,6 +2736,19 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                if (app_state->play_pick != 0) {
                   PCK_SetRange(app_state->picks, app_state->play_pick - 1, clip->start_s, clip->end_s);
                }
+            }
+         } else {
+            UI_SetNextPrefWidth(UI_Px(player_w, 1));
+            UI_SetNextPrefHeight(UI_Px(rows_h, 1));
+            UI_SetNextChildLayoutAxis(Axis2_Y);
+            UI_SetNextColorTag(Str8Lit("player"));
+            UI_Box* empty_player = UI_BuildBoxFromStringf(UI_BoxFlag_DrawBackground | UI_BoxFlag_Clip, "###player column");
+            UI_Parent(empty_player) {
+               UI_Spacer(UI_Px((F32)(S32)(rows_h * 0.5f - 12.0f * ui), 1));
+               UI_SetNextPrefWidth(UI_Px(player_w, 1));
+               UI_SetNextTextAlignment(UI_TextAlign_Center);
+               UI_SetNextColorTag(Str8Lit("dim"));
+               UI_Label(Str8Lit("A result clicked plays here."));
             }
          }
          // At the next frame's start: this frame still draws its picture.

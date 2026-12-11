@@ -145,8 +145,8 @@ videos and the models are.
   volume are `VID_SetSpeed` and `AUD_SetVolume`, added to the video and
   audio layers here. Backspace, and typing after a click on
   the search bar, edit the search while a clip plays.
-- The player by the mouse: it opens at the right of the list, which
-  stays, so another row's click plays that one there. A double click on
+- The player by the mouse: it is always at the right of the list (empty
+  until a clip is open), so another row's click plays that one there. A double click on
   the picture's left or right half skips 10 seconds; under the picture
   the clip is shown close up with its ends to drag longer or shorter,
   then the whole video as a line, then buttons: Play or Pause, 10 seconds

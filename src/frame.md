@@ -77,8 +77,9 @@ results and what they were found for (`results_arena`, `results_query`,
   video's other picks are green on both lines (`timeline_pick`), and a
   press on one on the whole-video line makes it the clip.
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
-  (`src/video`) at the right of the list, which stays (`###content`: the
-  list's column, narrower, then `###player column`), from the clip's
+  (`src/video`) at the right of the list (`###content`: the list's
+  column, then `###player column`, which is there, empty, with nothing
+  open too, so the list never has the whole width), from the clip's
   start. A click on another row plays that one there, and a row of the
   video that is open already only seeks in it. The close-up of the clip
   keeps what it shows after an end is dragged, so the end stays where it
