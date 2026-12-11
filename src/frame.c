@@ -269,6 +269,7 @@ _FR_PlayClip(App_State* app_state, String8 path, SRCH_Hit* hit, S64 pick_idx) {
       app_state->play_last_s = hit->start_s;
       app_state->play_shuttle = 1;
       app_state->play_scrub_resume = 0;
+      app_state->play_view1_s = 0; // the close-up is fitted to this clip
       VID_SetSpeed(app_state->play_video, 1.0);
       if (same_video || hit->start_s > 0) {
          VID_Seek(app_state->play_video, hit->start_s);
@@ -1730,10 +1731,20 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   // the video again on either side of it, its two ends handles
                   // that are dragged to make it longer or shorter, and where it
                   // is now. A press or a drag anywhere else on it goes there.
-                  // What it shows stays as it is while an end is dragged.
+                  // What it shows stays as it is while an end is dragged, and
+                  // after, so that the end stays where it was let go: it is
+                  // only fitted to the clip again for a new clip, or when an
+                  // end has come near its edge or the clip is small in it.
                   B32 has_clip = (clip->end_s > clip->start_s);
                   F64 last_s = (duration_s > 0) ? duration_s : 1000000.0;
-                  if (!app_state->play_trim_drag) {
+                  F64 view_s = app_state->play_view1_s - app_state->play_view0_s;
+                  B32 view_fits = (view_s > 0 && has_clip &&
+                                   (clip->start_s >= app_state->play_view0_s + view_s * 0.05 ||
+                                    (app_state->play_view0_s <= 0 && clip->start_s >= 0)) &&
+                                   (clip->end_s <= app_state->play_view1_s - view_s * 0.05 ||
+                                    (app_state->play_view1_s >= last_s && clip->end_s <= last_s)) &&
+                                   clip->end_s - clip->start_s >= view_s * 0.08);
+                  if (!app_state->play_trim_drag && !view_fits) {
                      F64 margin = Max(clip->end_s - clip->start_s, 10.0);
                      app_state->play_view0_s = has_clip ? Max(clip->start_s - margin, 0.0) : 0;
                      app_state->play_view1_s = has_clip ? Min(clip->end_s + margin, last_s) : Max(duration_s, 1.0);
