@@ -10,8 +10,9 @@ All in `App_State` (app_state.h): the query (`query`, `query_size`), the
 results and what they were found for (`results_arena`, `results_query`,
 `results_library_gen`, `results`, `results_scroll`), the clip being played
 (`play_video`, `play_hit`, `play_name`, `play_path`, `play_to_end`,
-`play_pick`), the picks and their panel (`picks`, `picks_open`,
-`picks_scroll`), the notice, the log, and the UI layer's state.
+`play_pick`), the picks, the folder of them open and the column of
+their folders (`picks`, `picks_open`, `picks_scroll`,
+`pick_folders_scroll`), the notice, the log, and the UI layer's state.
 
 ## Functions
 
@@ -79,7 +80,8 @@ results and what they were found for (`results_arena`, `results_query`,
 - Playing: `_FR_PlayClip` opens a hit's or a pick's video with the player
   (`src/video`) at the right of the list (`###content`: the list's
   column, then `###player column`, which is there, empty, with nothing
-  open too, so the list never has the whole width), from the clip's
+  open too, then `###pick folders column`; about 3, 5 and 2 tenths of
+  the width), from the clip's
   start. A click on another row plays that one there, and a row of the
   video that is open already only seeks in it. The close-up of the clip
   keeps what it shows after an end is dragged, so the end stays where it
@@ -120,9 +122,10 @@ results and what they were found for (`results_arena`, `results_query`,
   playing a clip, a click on the picture, or a tab). Typing goes to it
   either way while no clip is open. Text longer than the bar is not
   scrolled.
-- The tabs beside the search bar: Results, Picks and Folders, the one
-  the list is in lit; a click on another goes there (Folders closes the
-  player), so does Esc back to Results.
+- The tabs beside the search bar: Results and Folders, the one the list
+  is in lit (neither while a pick folder is open there); a click on
+  another goes there (Folders closes the player), so does Esc back to
+  Results.
 - The player's keys, while a clip is open: Space pauses and plays; J K L
   shuttle (`_FR_Shuttle`, `play_shuttle`): L plays and again twice as
   fast up to 8 (`VID_SetSpeed`, not heard above 1), J the same backwards
@@ -138,16 +141,28 @@ results and what they were found for (`results_arena`, `results_query`,
   until Esc: the player stays open while the search is changed.
 - The picks (`src/picks`): each hit's row has a Pick button, which puts it
   among them or takes it out again; it is lit as picked too when a pick
-  of the same video overlaps the hit (trimmed, or a section in it). The Picks button beside the search bar
-  shows them in the hits' place (`picks_open`), beside the player too, in
-  folders: a search's picks are one folder, named what was searched (the
-  pick's `query`). First the folders, each with how many clips and how
-  long and how many not sent yet, "Results" (its search in the bar again,
-  and its hits as they were when it was picked from), "Export Resolve timeline" and Remove (all
-  its picks); a click opens one (`picks_folder_open`, `picks_folder`): its
+  of the same video overlaps the hit (trimmed, or a section in it).
+  They are in folders: a search's picks are one folder, named what was
+  searched (the pick's `query`). The folders are always in the column at
+  the right of the player: "PICKS" and how many in all, "Export all",
+  then each folder, its name, how many clips and how long, and under
+  that "Results" (its search in the bar again, and its hits as they were
+  when it was picked from), "Export", Remove (all its picks) and how many
+  not sent yet. A double click on one opens it in the list's place
+  (`picks_open`, `picks_folder_open`, `picks_folder`; its row lit): its
   picks in their order, each with Up, Down (among the folder's) and
-  Remove, a click playing one, and "< Folders", "Results", "Export Resolve timeline"
-  and Clear above; above the folders, "Export Resolve timeline (all)".
+  Remove, a click playing one, and "< Back" (to the hits), "Results",
+  "Export Resolve timeline" and Clear above. What is done to them is done
+  after both lists are built.
+- Export writes the folder's picks not sent yet (with Shift, all of them)
+  as a timeline file (`PCK_Export`), named for the search and numbered
+  from the second on ("laughing 2"), where Windows' save window
+  (`PICK_SaveFile`) says, and marks them with that number (`PCK_SetSent`,
+  "sent in 2" on their rows). With Shift it is the whole folder again,
+  unnumbered, and every pick is marked 1: the next is 2. "Export all" is
+  the same for every folder at once. In Resolve the file is imported
+  (File, Import, Timeline) and its clips copied onto the end of the
+  timeline there.
 - Results kept: a pick made from the results (a query's picks more than
   there were, `results_picks`, looked at after the UI) saves them,
   `SRCH_SaveResults`, to `bin\local\results\` (`_FR_ResultsFile`: the
@@ -156,14 +171,6 @@ results and what they were found for (`results_arena`, `results_query`,
   searched; they stay until another query or Enter, which searches
   afresh. A video the library no longer has is left out of them, and
   with no file it is searched.
-  "Export Resolve timeline" writes the folder's picks not sent yet (with
-  Shift, all of them) as a timeline file (`PCK_Export`), named for the
-  search and numbered from the second on ("laughing 2"), where Windows'
-  save window (`PICK_SaveFile`) says, and marks them with that number
-  (`PCK_SetSent`, "sent in 2" on their rows). With Shift it is the whole
-  folder again, unnumbered, and every pick is marked 1: the next is 2. In Resolve the file is
-  imported (File, Import, Timeline) and its clips copied onto the end of
-  the timeline there.
 - The Folders panel, in the list's place when `folders_open` is set (the
   Folders button beside the search bar) or there are no folders: each
   folder with how many videos it has and a Remove button, and "Add a

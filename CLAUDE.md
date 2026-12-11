@@ -153,8 +153,8 @@ videos and the models are.
   back and on, the time, how fast, loop, the volume, Pick and close,
   with pictures from the icon font (`data/fonts/Icons.ttf`: g play, r
   pause, j and u the round arrows, q loop, t speaker (drawn into the font here), p pin, x close, N search, C
-  folder). Results, Picks and Folders are tabs beside the search bar,
-  the one in use lit.
+  folder). Results and Folders are tabs beside the search bar, the one
+  in use lit.
 - The search bar is a line of text to edit: a cursor to move, selecting
   with Shift or the mouse, a word at a time with Ctrl, and copy, cut and
   paste (`_FR_QueryReplace`, `_FR_QueryStep`). The player stays open
@@ -199,9 +199,10 @@ videos and the models are.
   (`###jog`); on the reel it goes on across the hits. Held, the cursor
   is hidden and stays where it was pressed (`Core_WM_SetCursorHidden`,
   added to bgz's window manager here). The volume is the speaker (mute) and a small slider.
-- Pick folders (tried by J: the export works): the
-  Picks tab has a folder for each search, named what was searched (the
-  pick's `query`); a click opens it, and each folder is sent to Resolve
+- Pick folders (tried by J: the export works): a folder for each search,
+  named what was searched (the pick's `query`), always listed in a column
+  at the right of the player (type-checked, not yet tried; the Picks tab
+  is gone); a double click opens one in the list's place, and each folder is sent to Resolve
   as its own timeline file, named for the search, or all of them as one.
   "Export Resolve timeline" writes only the picks not sent yet as a
   numbered timeline file ("laughing 2"), to import and paste onto the end

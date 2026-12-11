@@ -57,12 +57,14 @@ struct App_State {
    // there are no folders, whatever this says.
    B32 folders_open;
 
-   // The clips picked out of the hits (src\picks), and their panel, in the
-   // list's place when it is up and the Folders panel is not.
+   // The clips picked out of the hits (src\picks), in folders, one a search:
+   // the folders in a column of their own at the right, and the one open
+   // (picks_open) in the list's place when the Folders panel is not.
    PCK_Picks*    picks;
    UND_Undo*     undo; // what was edited, to step back through (src\undo)
    B32           picks_open;
    UI_ScrollRows picks_scroll;
+   UI_ScrollRows pick_folders_scroll;
    B32           picks_folder_open; // a folder of them is shown, its name picks_folder: a search's picks are one
    U8            picks_folder[APP_QUERY_CAP];
    U64           picks_folder_size;
