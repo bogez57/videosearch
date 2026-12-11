@@ -46,7 +46,7 @@ are to be cut together, and the timeline of them an editing program reads.
 ## Used by
 
 - `frame.c`: the Pick button on a hit's row, P in the player, the Picks
-  panel, and "Send to Resolve...".
+  panel, and "Export Resolve timeline".
 
 ## Not done yet
 

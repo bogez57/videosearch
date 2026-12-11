@@ -133,7 +133,7 @@ videos and the models are.
   other clips and where it is, and a click on it seeks; a hit is picked
   with its row's Pick button or P while it plays, and trimmed with I and O;
   the picks (`src/picks`, kept in `bin\local\picks.txt`) have a panel of
-  their own, and "Send to Resolve..." writes them as an FCPXML timeline
+  their own, and "Export Resolve timeline" writes them as an FCPXML timeline
   that points at the videos themselves (`PCK_Export`,
   `VID_DecoderMediaInfo`). Not done: dragging a row into Resolve, and
   Resolve's scripting for a live link.
@@ -203,7 +203,7 @@ videos and the models are.
   Picks tab has a folder for each search, named what was searched (the
   pick's `query`); a click opens it, and each folder is sent to Resolve
   as its own timeline file, named for the search, or all of them as one.
-  "Send new to Resolve..." writes only the picks not sent yet as a
+  "Export Resolve timeline" writes only the picks not sent yet as a
   numbered timeline file ("laughing 2"), to import and paste onto the end
   of the timeline in Resolve; sent picks are marked with the file's number
   (`PCK_Pick.sent`). Resolve's scripting was tried and dropped, as J

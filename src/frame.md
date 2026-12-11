@@ -140,12 +140,12 @@ results and what they were found for (`results_arena`, `results_query`,
   shows them in the hits' place (`picks_open`), beside the player too, in
   folders: a search's picks are one folder, named what was searched (the
   pick's `query`). First the folders, each with how many clips and how
-  long and how many not sent yet, "Send new to Resolve..." and Remove (all
+  long and how many not sent yet, "Export Resolve timeline" and Remove (all
   its picks); a click opens one (`picks_folder_open`, `picks_folder`): its
   picks in their order, each with Up, Down (among the folder's) and
-  Remove, a click playing one, and "< Folders", "Send new to Resolve..."
-  and Clear above; above the folders, "Send all new to Resolve...".
-  "Send new to Resolve..." writes the folder's picks not sent yet (with
+  Remove, a click playing one, and "< Folders", "Export Resolve timeline"
+  and Clear above; above the folders, "Export Resolve timeline (all)".
+  "Export Resolve timeline" writes the folder's picks not sent yet (with
   Shift, all of them) as a timeline file (`PCK_Export`), named for the
   search and numbered from the second on ("laughing 2"), where Windows'
   save window (`PICK_SaveFile`) says, and marks them with that number

@@ -1592,7 +1592,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                         back = _FR_Button(Str8Lit("< Folders"), (F32)(S32)(110.0f * ui), button_h, "###picks back");
                         UI_Spacer(UI_Px(8.0f * ui, 1));
                         _fr_button_on = 1;
-                        if (_FR_Button(Str8Lit("Send new to Resolve..."), (F32)(S32)(210.0f * ui), button_h, "###picks send")) {
+                        if (_FR_Button(Str8Lit("Export Resolve timeline"), (F32)(S32)(220.0f * ui), button_h, "###picks send")) {
                            send = open;
                         }
                         UI_Spacer(UI_Px(18.0f * ui, 1));
@@ -1607,7 +1607,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                      } else {
                         if (picks->count != 0) {
                            _fr_button_on = 1;
-                           if (_FR_Button(Str8Lit("Send all new to Resolve..."), (F32)(S32)(240.0f * ui), button_h, "###picks send")) {
+                           if (_FR_Button(Str8Lit("Export Resolve timeline (all)"), (F32)(S32)(260.0f * ui), button_h, "###picks send")) {
                               send = -1;
                            }
                            UI_Spacer(UI_Px(18.0f * ui, 1));
@@ -1663,9 +1663,9 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            UI_SetNextColorTag(Str8Lit("dim"));
                            UI_Label(PushStr8F(scratch.arena, "%llu clips, %S, %llu not sent yet", (unsigned long long)count,
                                               _FR_Clock(scratch.arena, seconds), (unsigned long long)new_count));
-                           char* names[] = {"Send new to Resolve...", "Remove"};
+                           char* names[] = {"Export Resolve timeline", "Remove"};
                            for (U64 b = was_playing ? 1 : 0; b < ArrayCount(names); b += 1) {
-                              F32 w = (F32)(S32)(((b == 0) ? 210.0f : 90.0f) * ui);
+                              F32 w = (F32)(S32)(((b == 0) ? 220.0f : 90.0f) * ui);
                               UI_SetNextPrefWidth(UI_Px(w, 1));
                               UI_SetNextChildLayoutAxis(Axis2_Y);
                               UI_Box* column = UI_BuildBoxFromStringf(0, "###folder column %llu %lld", (unsigned long long)b, row_idx);
@@ -2721,7 +2721,7 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                        : folders_shown
                              ? Str8Lit("Add a folder to search its videos, or Remove one. Results, Picks or Esc goes back.")
                              : picks_shown
-                                   ? Str8Lit("Click a pick to play it, where I and O change its start and end. Send to Resolve writes "
+                                   ? Str8Lit("Click a pick to play it, where I and O change its start and end. Export Resolve timeline writes "
                                              "them as a timeline. Results or Esc goes back.")
                                    : Str8Lit("Type to search. Click a hit to play it, Pick to keep it for the timeline. Esc empties "
                                              "the search."),
