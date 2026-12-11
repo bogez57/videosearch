@@ -2008,11 +2008,14 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   }
                   UI_Signal trim_signal = UI_SignalFromBox(trim);
                   F64       trim_s = Clamp(view0_s, view0_s + (F64)((UI_Mouse().x - trim->rect.x0 - pad) / view_per_s), view1_s);
-                  if (trim_signal.scroll.y != 0) {
-                     // A quarter closer for each turn of the wheel, down to
-                     // two seconds across; the time under the mouse stays
-                     // under it.
-                     F64 zoom_to = Max(app_state->play_zoom_to, 1.0) * ((trim_signal.scroll.y < 0) ? 1.25 : 0.8);
+                  // With Shift some systems turn the wheel sideways.
+                  S32 wheel = (trim_signal.scroll.y != 0) ? trim_signal.scroll.y : trim_signal.scroll.x;
+                  if (wheel != 0) {
+                     // Twice as close for each turn of the wheel, a quarter
+                     // closer with Shift, down to two seconds across; the
+                     // time under the mouse stays under it.
+                     F64 by = (Core_WM_GetModifiers() & WM_Modifier_Shift) ? 1.25 : 2.0;
+                     F64 zoom_to = Max(app_state->play_zoom_to, 1.0) * ((wheel < 0) ? by : 1.0 / by);
                      app_state->play_zoom_to = Clamp(1.0, zoom_to, Max(whole_s / 2.0, 1.0));
                      app_state->play_zoom_at_s = trim_s;
                      app_state->play_zoom_frac = (trim_s - view0_s) / (view1_s - view0_s);

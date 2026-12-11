@@ -30,7 +30,7 @@ results and what they were found for (`results_arena`, `results_query`,
   close-up line of the clip is gone: what is said of it below is of this
   one line. It shows the whole video, or less of it closer: the mouse's
   wheel over it (`play_zoom`, gone to a quarter of the way a frame towards
-  `play_zoom_to`, a quarter closer a turn), about where the mouse is,
+  `play_zoom_to`, twice as close a turn, a quarter closer with Shift), about where the mouse is,
   following the video as it plays out of what is shown. Under the line
   is all of the video in little with the part shown lit and where it is
   (`###over_view`); a drag there moves what the line shows
