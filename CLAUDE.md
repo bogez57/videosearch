@@ -12,7 +12,10 @@ facts only. A change to a layer updates its `.md` in the same change.
 
 Where it is going: `Claude outputs/clip_search_plan.md`, the plan for finding
 clips by what is in them (frames sampled with FFmpeg, a CLIP-style model run
-through ONNX Runtime, vectors on disk) in five steps.
+through ONNX Runtime, vectors on disk) in five steps. And
+`Claude outputs/playback_speed_plan.md`, the plan for a player that
+answers at once (clicks, scrubbing, steps, J K L), in stages, none built
+yet.
 
 How well it finds things is measured, not guessed: `bench/` (`bench/README.md`).
 A change to the model, to how a frame or a query is made into a vector, or
@@ -165,6 +168,12 @@ videos and the models are.
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
   paths and empty stand-ins for the headers it can't find; the errors
   left are in `audio_wasapi.c` and `picker_win32.c` only.
+- Planned, not built: a faster player (`Claude outputs/playback_speed_plan.md`):
+  numbers in the log first, then one opening a click, the picture before
+  the sound after a seek, frames nothing depends on left undecoded on the
+  way to a time, the graphics card's decoder in the player, a frame's
+  step without a seek, scrubs finished one at a time, and fast play that
+  only makes the frames it shows.
 - Next: new videos found while it runs, speech search (whisper.cpp), or
   more speed: the decoder is now the longest part (22 s of those 39), then
   the picture model (20 s), and loading the models at each start (6 s). For
