@@ -20,7 +20,7 @@ struct PCK_Pick {
    F64     start_s; // seconds from the video's start. start and end both 0: the whole video
    F64     end_s;
    F64     best_s;  // the moment its picture is of
-   B32     sent;    // put into Resolve's project (the app's "Send to Resolve")
+   U32     sent;    // which of its folder's timeline files it was written in, from 1. 0: none yet
 };
 
 typedef struct PCK_Picks PCK_Picks;
@@ -50,7 +50,7 @@ internal void PCK_Set(PCK_Picks* picks, PCK_Pick* v, U64 count);
 // same search: past the next one that has its query.
 internal void PCK_Move(PCK_Picks* picks, U64 idx, S64 by);
 internal void PCK_SetRange(PCK_Picks* picks, U64 idx, F64 start_s, F64 end_s);
-internal void PCK_SetSent(PCK_Picks* picks, U64 idx);
+internal void PCK_SetSent(PCK_Picks* picks, U64 idx, U32 sent);
 
 // How long they are together, in seconds. A whole video counts as 0: its
 // length is not known here.

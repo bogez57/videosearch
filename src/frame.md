@@ -140,26 +140,18 @@ results and what they were found for (`results_arena`, `results_query`,
   shows them in the hits' place (`picks_open`), beside the player too, in
   folders: a search's picks are one folder, named what was searched (the
   pick's `query`). First the folders, each with how many clips and how
-  long, "Send new to Resolve" and Remove (all its picks); a click opens one
-  (`picks_folder_open`, `picks_folder`): its picks in their order, each
-  with Up, Down (among the folder's) and Remove, a click playing one, and
-  "< Folders", "Send new to Resolve", "Timeline file..." and Clear above.
-  "Timeline file..." asks where to save (`PICK_SaveFile`, a folder's file
-  named for its search) and writes that folder's picks as a timeline
-  (`PCK_Export`), or above the folders all of them as one. "Send new to
-  Resolve" (a folder's, or "Send all new to Resolve") puts the picks not
-  sent yet straight into the project open in Resolve Studio (`_FR_SendToResolve`):
-  they are written to `bin\local\resolve_send.txt` and
-  `data\resolve\send_to_resolve.lua` is run with Resolve's
-  `fuscript.exe`, through `ChildProcessLaunch`. It makes a bin a search
-  under "Video Search" with the videos in it, and puts the picks on the
-  end of the timeline that is open (or a new one, "Video Search").
-  `_FR_UpdateResolve`, once a frame, reads what it prints and marks the
-  picks it put in `sent` ("in Resolve" on their rows; a folder's row says
-  how many are not in yet); with Shift the button sends the sent ones
-  again too. The script counts a clip's start and end in the video's own
-  frames, as `AppendToTimeline` does, the end the frame after its last. Resolve has to be open, and its preference
-  External scripting using set to Local.
+  long and how many not sent yet, "Send new to Resolve..." and Remove (all
+  its picks); a click opens one (`picks_folder_open`, `picks_folder`): its
+  picks in their order, each with Up, Down (among the folder's) and
+  Remove, a click playing one, and "< Folders", "Send new to Resolve..."
+  and Clear above; above the folders, "Send all new to Resolve...".
+  "Send new to Resolve..." writes the folder's picks not sent yet (with
+  Shift, all of them) as a timeline file (`PCK_Export`), named for the
+  search and numbered from the second on ("laughing 2"), where Windows'
+  save window (`PICK_SaveFile`) says, and marks them with that number
+  (`PCK_SetSent`, "sent in 2" on their rows). In Resolve the file is
+  imported (File, Import, Timeline) and its clips copied onto the end of
+  the timeline there.
 - The Folders panel, in the list's place when `folders_open` is set (the
   Folders button beside the search bar) or there are no folders: each
   folder with how many videos it has and a Remove button, and "Add a
