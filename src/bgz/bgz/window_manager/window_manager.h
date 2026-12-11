@@ -68,6 +68,13 @@ exported WM_Key          Core_WM_KeyFromName(String8 name);
 //- bgz: cursor and clipboard
 
 exported void            Core_WM_SetCursor(WM_Cursor cursor);
+
+// bgz's own: the mouse in screen coordinates, read and set at once (not
+// from events), and the cursor hidden, for a drag that goes on past the
+// screen's edge.
+exported Vec2F32         Core_WM_MouseOnScreen(void);
+exported void            Core_WM_SetMouseOnScreen(Vec2F32 at);
+exported void            Core_WM_SetCursorHidden(B32 hidden);
 exported String8         Core_WM_GetClipboardText(Arena* arena);
 exported void            Core_WM_SetClipboardText(String8 string);
 

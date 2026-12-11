@@ -119,7 +119,9 @@ struct App_State {
    B32        play_select_drag; // with Shift, a drag on the line is marking another section, from play_select_s
    F64        play_select_s;
    F64        play_scrub_s;   // where a drag on one of the player's lines last sought to
-   F32        play_jog_x;      // the jog: where the mouse pressed it, the time then, and how many frames from it the drag is
+   Vec2F32    play_jog_from;   // the jog: where on screen the mouse pressed it (the hidden cursor is held there), how far it has moved since,
+   F32        play_jog_px;     // the time then, and how many frames from it the drag is
+   B32        play_jog_held;   // dragged this frame: the cursor stays hidden
    F64        play_jog_s;
    S64        play_jog_frames;
    F64        play_scrub_resume; // the shuttle that drag stopped, taken up again when the mouse lets go. 0: none

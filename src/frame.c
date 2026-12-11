@@ -2264,7 +2264,11 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            if (app_state->play_shuttle != 0) {
                               _FR_Shuttle(app_state, 0);
                            }
-                           app_state->play_jog_x = UI_Mouse().x;
+                           // The cursor is hidden and held where it was
+                           // pressed: each frame's move from there is added up.
+                           app_state->play_jog_from = Core_WM_MouseOnScreen();
+                           app_state->play_jog_px = 0;
+                           Core_WM_SetCursorHidden(1);
                            app_state->play_jog_s = VID_Position(video);
                            if (jog_reel) {
                               SRCH_Hit* hit = &app_state->results.v[reel_idx];
@@ -2279,7 +2283,10 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                            app_state->play_to_end = jog_reel;
                         }
                         if (UI_Dragging(jog_signal)) {
-                           S64 frames = (S64)floor((UI_Mouse().x - app_state->play_jog_x) / frame_px + 0.5f);
+                           app_state->play_jog_held = 1;
+                           app_state->play_jog_px += Core_WM_MouseOnScreen().x - app_state->play_jog_from.x;
+                           Core_WM_SetMouseOnScreen(app_state->play_jog_from);
+                           S64 frames = (S64)floor(app_state->play_jog_px / frame_px + 0.5f);
                            if (frames != app_state->play_jog_frames) {
                               app_state->play_jog_frames = frames;
                               if (jog_reel) {
@@ -2574,6 +2581,12 @@ FrameWork(App_State* app_state) {
 
       UI_EndBuild();
    }
+
+   // The jog let go of, or gone with the player: the cursor back.
+   if (!app_state->play_jog_held) {
+      Core_WM_SetCursorHidden(0);
+   }
+   app_state->play_jog_held = 0;
 
    // After all that can edit: a step to undo if anything is not as it was.
    {

@@ -43,8 +43,11 @@ results and what they were found for (`results_arena`, `results_query`,
 - The jog (`###jog`), beside the 10 second buttons, as Resolve's: a
   little ball between < and >. A press on any of it stops the video, and
   a drag sideways from there goes a frame for every 5 pixels
-  (`play_jog_x`, `play_jog_s`, `play_jog_frames`, sought with `VID_Scrub`
-  when the frame changes). On the reel (`play_reel`) its times are the
+  (`play_jog_px`, `play_jog_s`, `play_jog_frames`, sought with `VID_Scrub`
+  when the frame changes). While it is held the cursor is hidden and put
+  back each frame where it was pressed (`Core_WM_SetCursorHidden`,
+  `Core_WM_SetMouseOnScreen`), so the drag never meets the screen's edge;
+  `FR_Frame` shows it again once no jog was dragged that frame. On the reel (`play_reel`) its times are the
   reel's, so it goes on from one hit into the next, as a drag on the
   reel's line does (`play_reel_go`).
 - The volume: the speaker button mutes, and a slider beside it

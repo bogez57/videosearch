@@ -196,7 +196,9 @@ videos and the models are.
 - The jog (on `faster_scrub`, type-checked, not yet tried): a little
   ball between < and > beside the 10 second buttons; pressed and dragged
   sideways it goes a frame for every 5 pixels, as Resolve's jog does
-  (`###jog`); on the reel it goes on across the hits. The volume is the speaker (mute) and a small slider.
+  (`###jog`); on the reel it goes on across the hits. Held, the cursor
+  is hidden and stays where it was pressed (`Core_WM_SetCursorHidden`,
+  added to bgz's window manager here). The volume is the speaker (mute) and a small slider.
 - Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
   (`src/undo`: each step is the whole of what is edited, kept flat and
