@@ -140,16 +140,15 @@ results and what they were found for (`results_arena`, `results_query`,
   shows them in the hits' place (`picks_open`), beside the player too, in
   folders: a search's picks are one folder, named what was searched (the
   pick's `query`). First the folders, each with how many clips and how
-  long, "Send to Resolve..." and Remove (all its picks); a click opens one
+  long, "Send new to Resolve" and Remove (all its picks); a click opens one
   (`picks_folder_open`, `picks_folder`): its picks in their order, each
   with Up, Down (among the folder's) and Remove, a click playing one, and
-  "< Folders", "Send to Resolve..." and Clear above. "Send to Resolve..."
-  asks where to save (`PICK_SaveFile`, a folder's file named for its
-  search) and writes that folder's picks as a timeline (`PCK_Export`).
-  The buttons were since renamed: "Timeline file..." does that, for a
-  folder or above the folders for all of them; "Send new to Resolve" (a
-  folder's, or "Send all new to Resolve") puts the picks not sent yet
-  straight into the project open in Resolve Studio (`_FR_SendToResolve`):
+  "< Folders", "Send new to Resolve", "Timeline file..." and Clear above.
+  "Timeline file..." asks where to save (`PICK_SaveFile`, a folder's file
+  named for its search) and writes that folder's picks as a timeline
+  (`PCK_Export`), or above the folders all of them as one. "Send new to
+  Resolve" (a folder's, or "Send all new to Resolve") puts the picks not
+  sent yet straight into the project open in Resolve Studio (`_FR_SendToResolve`):
   they are written to `bin\local\resolve_send.txt` and
   `data\resolve\send_to_resolve.lua` is run with Resolve's
   `fuscript.exe`, through `ChildProcessLaunch`. It makes a bin a search
