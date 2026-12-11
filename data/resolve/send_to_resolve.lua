@@ -84,8 +84,9 @@ if timeline == nil then
    project:SetCurrentTimeline(timeline)
 end
 
--- AppendToTimeline's start and end are counted in the timeline's frames,
--- whatever the video's own rate, and the end is the frame after the last.
+-- AppendToTimeline's start and end are the video's own frames, the end
+-- the frame after the last. What Resolve says of where a clip landed
+-- (GetSourceStartFrame) is in the timeline's frames.
 local timeline_fps = tonumber(timeline:GetSetting("timelineFrameRate")) or tonumber(project:GetSetting("timelineFrameRate")) or 24
 
 local infos = {}
@@ -109,17 +110,17 @@ for n, pick in ipairs(picks) do
    if clip == nil then
       print("VIDEOSEARCH MISSING " .. pick.path)
    else
-      local first = math.floor(pick.start_ms / 1000 * timeline_fps + 0.5)
-      local last = math.floor(pick.end_ms / 1000 * timeline_fps + 0.5)
+      local fps = tonumber(clip:GetClipProperty("FPS")) or timeline_fps
+      local first = math.floor(pick.start_ms / 1000 * fps + 0.5)
+      local last = math.floor(pick.end_ms / 1000 * fps + 0.5)
       if pick.end_ms <= pick.start_ms then
-         local fps = tonumber(clip:GetClipProperty("FPS")) or timeline_fps
          first = 0
-         last = math.floor((tonumber(clip:GetClipProperty("Frames")) or 1) / fps * timeline_fps)
+         last = tonumber(clip:GetClipProperty("Frames")) or 1
       end
       last = math.max(last, first + 1)
       infos[#infos + 1] = {mediaPoolItem = clip, startFrame = first, endFrame = last}
       -- What Resolve knows of the video, for the log: to see where its frames are counted from.
-      print(string.format("VIDEOSEARCH CLIP %d asked %d to %d ms, timeline frames %d to %d at %s; FPS %s, Frames %s, Start %s, End %s, Start TC %s, End TC %s, Duration %s",
+      print(string.format("VIDEOSEARCH CLIP %d asked %d to %d ms, frames %d to %d (timeline %s); FPS %s, Frames %s, Start %s, End %s, Start TC %s, End TC %s, Duration %s",
                           n, pick.start_ms, pick.end_ms, first, last, tostring(timeline_fps), tostring(clip:GetClipProperty("FPS")),
                           tostring(clip:GetClipProperty("Frames")), tostring(clip:GetClipProperty("Start")),
                           tostring(clip:GetClipProperty("End")), tostring(clip:GetClipProperty("Start TC")),
@@ -138,9 +139,10 @@ end
 for i, item in ipairs(objects(added)) do
    local ok, source_start = pcall(function() return item:GetSourceStartFrame() end)
    local ok2, source_end = pcall(function() return item:GetSourceEndFrame() end)
-   print(string.format("VIDEOSEARCH PUT %d: source frames %s to %s, left offset %s, duration %s", lines[i] or -1,
-                       tostring(ok and source_start), tostring(ok2 and source_end), tostring(item:GetLeftOffset()),
-                       tostring(item:GetDuration())))
+   print(string.format("VIDEOSEARCH PUT %d: %.3f to %.3f s of the video (source frames %s to %s at the timeline's rate), duration %s",
+                       lines[i] or -1, (tonumber(ok and source_start) or 0) / timeline_fps,
+                       (tonumber(ok2 and source_end) or 0) / timeline_fps, tostring(ok and source_start),
+                       tostring(ok2 and source_end), tostring(item:GetDuration())))
 end
 for _, n in ipairs(lines) do
    print("VIDEOSEARCH SENT " .. n)
