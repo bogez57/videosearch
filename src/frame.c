@@ -1570,7 +1570,6 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
       //- bgz: the picks, in folders: each search's picks are one, named for
       // it, in the order they were first picked into.
       PCK_Picks* picks = app_state->picks;
-      F32        line_h = (F32)(S32)(40.0f * ui);
       F32        button_h = (F32)(S32)(30.0f * ui);
 
       // The folders, in the order they were first picked into.
