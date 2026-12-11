@@ -168,8 +168,8 @@ videos and the models are.
   -ferror-limit=0 -w -mavx` on `src/main.c` with the build's include
   paths and empty stand-ins for the headers it can't find; the errors
   left are in `audio_wasapi.c` and `picker_win32.c` only.
-- A faster player, on the branch `faster_scrub` (J asked for a branch
-  for this), from `Claude outputs/playback_speed_plan.md`: the log says
+- A faster player, made on the branch `faster_scrub` and merged into `main`
+  (J works on `main` again), from `Claude outputs/playback_speed_plan.md`: the log says
   where the player's time goes (stage 0, measured: a seek has its picture
   in 30 to 130 ms, but of 20 seeks asked for in a drag one or two were
   shown), and stages 1 to 3 and 5 to 7 are in, type-checked, not yet
@@ -180,7 +180,7 @@ videos and the models are.
   every seek asked for is shown, 10 to 15 each half second, in 31 to 48
   ms. Stage 4, the graphics card's decoder in the player, is in and not
   yet measured.
-- The reel (on `faster_scrub`, type-checked, not yet tried): a search
+- The reel (type-checked, tried by J in parts): a search
   opens its first hit, stopped, and the player has a line with the first
   30 hits back to back, to scrub and play across as one video
   (`_FR_ReelOpen`, `###reel`, `play_reel`); Page Down and Page Up step a
@@ -193,13 +193,13 @@ videos and the models are.
   Shift with a drag on it marks another section (`play_select_drag`);
   a marked section is a pick at once (`_FR_PickSection`).
   To come: the same line for the picks.
-- The jog (on `faster_scrub`, type-checked, not yet tried): a little
+- The jog (type-checked, not yet tried): a little
   ball between < and > beside the 10 second buttons; pressed and dragged
   sideways it goes a frame for every 5 pixels, as Resolve's jog does
   (`###jog`); on the reel it goes on across the hits. Held, the cursor
   is hidden and stays where it was pressed (`Core_WM_SetCursorHidden`,
   added to bgz's window manager here). The volume is the speaker (mute) and a small slider.
-- Pick folders (on `faster_scrub`, type-checked, not yet tried): the
+- Pick folders (tried by J: the export works): the
   Picks tab has a folder for each search, named what was searched (the
   pick's `query`); a click opens it, and each folder is sent to Resolve
   as its own timeline file, named for the search, or all of them as one.
@@ -208,7 +208,7 @@ videos and the models are.
   of the timeline in Resolve; sent picks are marked with the file's number
   (`PCK_Pick.sent`). Resolve's scripting was tried and dropped, as J
   asked: its clips came in at the wrong times.
-- Undo (on `faster_scrub`, type-checked, not yet tried): Ctrl+Z and
+- Undo (type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
   (`src/undo`: each step is the whole of what is edited, kept flat and
   copied back, found by looking once a frame for what differs, so
