@@ -168,6 +168,8 @@ struct App_State {
    U64        play_reel_go;     // a hit of the reel to open at the next frame's start: which of the results, plus one. 0: none
    F64        play_reel_go_s;   // and where in its video
    F64        play_reel_go_play; // and the shuttle to play it at. 0: stopped
+   U64        pick_all_key;      // the picks and hits all_picked was looked for in
+   B32        all_picked;        // every hit is a pick: "Pick all" is "Unpick all"
    F32        reel_zoom;         // how many times wider than its line the reel is: the wheel. 1, or 0: all of it
    F32        reel_scroll_x;     // how much of it is off to the left, zoomed in
    B32        reel_drag;         // the mouse is held on it: past an end, it goes by

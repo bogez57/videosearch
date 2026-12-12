@@ -210,7 +210,10 @@ their folders (`picks`, `picks_open`, `picks_scroll`,
   (`picks panel`, `picks title`, `results title`). The hits' title has
   "Pick all": every hit not picked yet goes into the search's folder, in
   the hits' order, as far as `PCK_CAP` allows, written at once
-  (`PCK_Set`), one step for Ctrl+Z.
+  (`PCK_Set`), one step for Ctrl+Z. Once every hit is a pick it is
+  "Unpick all", which takes those picks out (`all_picked`, looked for
+  again only when the query, the hits' count or the picks' count change:
+  `pick_all_key`).
 - The edge between the player's picture and its bar (`###bar edge`) is
   dragged up to make the bar taller (`bar_extra`; a double click puts it
   back; the picture keeps at least 80 pixels): the room goes to the

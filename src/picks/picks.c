@@ -152,18 +152,22 @@ internal void
 PCK_Set(PCK_Picks* picks, PCK_Pick* v, U64 count) {
    // What has been put into Resolve stays so: that is not undone.
    Temp scratch = ScratchBegin(0, 0);
-   U32* sent = PushArray(scratch.arena, U32, count + 1);
+   // v's strings may be the picks' own, on the arena about to be emptied.
+   count = Min(count, PCK_CAP);
+   PCK_Pick* copy = PushArray(scratch.arena, PCK_Pick, count + 1);
    for (U64 i = 0; i < count; i += 1) {
       S64 now = PCK_Find(picks, v[i].path, v[i].start_s, v[i].end_s);
-      sent[i] = (now >= 0) ? picks->v[now].sent : v[i].sent;
+      copy[i] = v[i];
+      copy[i].sent = (now >= 0) ? picks->v[now].sent : v[i].sent;
+      copy[i].path = PushStr8Copy(scratch.arena, v[i].path);
+      copy[i].query = PushStr8Copy(scratch.arena, v[i].query);
    }
    ArenaClear(picks->arena);
-   picks->count = Min(count, PCK_CAP);
-   for (U64 i = 0; i < picks->count; i += 1) {
-      picks->v[i] = v[i];
-      picks->v[i].sent = sent[i];
-      picks->v[i].path = PushStr8Copy(picks->arena, v[i].path);
-      picks->v[i].query = PushStr8Copy(picks->arena, v[i].query);
+   picks->count = count;
+   for (U64 i = 0; i < count; i += 1) {
+      picks->v[i] = copy[i];
+      picks->v[i].path = PushStr8Copy(picks->arena, copy[i].path);
+      picks->v[i].query = PushStr8Copy(picks->arena, copy[i].query);
    }
    _PCK_Save(picks);
    ScratchEnd(scratch);

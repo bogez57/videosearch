@@ -9,7 +9,8 @@ are to be cut together, and the timeline of them an editing program reads.
   `App_State.picks`: up to `PCK_CAP` (5000) picks, each a video's path, what was
   searched for when it was picked, and its start, end and best moment in
   seconds (start and end both 0: the whole video). Their strings are on
-  its arena, which only `PCK_Clear` and `PCK_Set` empty.
+  its arena, which only `PCK_Clear` and `PCK_Set` empty (`PCK_Set` takes
+  copies of what it is given first, so it may be given the picks' own).
 - `bin\local\picks.txt`: a pick a line - start, end and best moment in
   thousandths of a second, the path and the query, with tabs between -
   written again on every change and read by `PCK_Alloc`; a pick written in

@@ -1953,22 +1953,58 @@ _FR_BuildScreen(App_State* app_state, Vec2F32 window_dim) {
                   UI_SetNextColorTag(Str8Lit("dim"));
                   UI_Label(PushStr8F(scratch.arena, "%llu hits", (unsigned long long)results->count));
                   UI_Spacer(UI_Px(pad * 0.5f, 1));
+                  // Once every hit is picked, the button takes them out again.
+                  // Looked for only when the picks or the hits change.
+                  U64 all_key = U64HashFromStr8(app_state->results_query) ^ (app_state->picks->count * 0x9E3779B97F4A7C15ull) ^
+                                (results->count << 32);
+                  if (all_key != app_state->pick_all_key) {
+                     app_state->pick_all_key = all_key;
+                     app_state->all_picked = (results->count != 0);
+                     for (U64 i = 0; i < results->count && app_state->all_picked; i += 1) {
+                        SRCH_Hit* hit = &results->v[i];
+                        app_state->all_picked = (PCK_Find(app_state->picks, library->videos[hit->video_idx].path, hit->start_s, hit->end_s) >= 0);
+                     }
+                  }
                   B32 pick_all = 0;
                   if (results->count != 0) {
-                     UI_SetNextPrefWidth(UI_Px((F32)(S32)(84.0f * ui), 1));
+                     UI_SetNextPrefWidth(UI_Px((F32)(S32)(96.0f * ui), 1));
                      UI_SetNextChildLayoutAxis(Axis2_Y);
                      UI_Box* pick_all_column = UI_BuildBoxFromStringf(0, "###pick all column");
                      UI_Parent(pick_all_column) {
                         UI_Spacer(UI_Px((F32)(S32)(4.0f * ui), 1));
                         _fr_button_icon = Str8Lit("p");
-                        pick_all = _FR_Button(Str8Lit("Pick all"), (F32)(S32)(84.0f * ui), list_title_h - (F32)(S32)(8.0f * ui),
-                                              "###pick all");
+                        pick_all = _FR_Button(app_state->all_picked ? Str8Lit("Unpick all") : Str8Lit("Pick all"),
+                                              (F32)(S32)(96.0f * ui), list_title_h - (F32)(S32)(8.0f * ui), "###pick all");
                      }
                      UI_Spacer(UI_Px(pad * 0.5f, 1));
                   }
                   // Every hit not picked yet, in the hits' order, into the
-                  // search's folder: written once, not once a hit.
-                  if (pick_all) {
+                  // search's folder: written once, not once a hit. Or all of
+                  // them out again.
+                  if (pick_all && app_state->all_picked) {
+                     B32*      out = PushArray(scratch.arena, B32, app_state->picks->count + 1);
+                     PCK_Pick* kept = PushArray(scratch.arena, PCK_Pick, app_state->picks->count + 1);
+                     U64       kept_count = 0;
+                     for (U64 i = 0; i < results->count; i += 1) {
+                        SRCH_Hit* hit = &results->v[i];
+                        S64       idx = PCK_Find(app_state->picks, library->videos[hit->video_idx].path, hit->start_s, hit->end_s);
+                        if (idx >= 0) {
+                           out[idx] = 1;
+                        }
+                     }
+                     for (U64 i = 0; i < app_state->picks->count; i += 1) {
+                        if (!out[i]) {
+                           kept[kept_count++] = app_state->picks->v[i];
+                        }
+                     }
+                     U64 removed = app_state->picks->count - kept_count;
+                     PCK_Set(app_state->picks, kept, kept_count);
+                     if (app_state->play_video != 0) {
+                        app_state->play_pick = (U64)(PCK_Find(app_state->picks, app_state->play_path, app_state->play_hit.start_s,
+                                                              app_state->play_hit.end_s) + 1);
+                     }
+                     FR_Notice(app_state, PushStr8F(scratch.arena, "Unpicked %llu. Ctrl+Z puts them back.", (unsigned long long)removed));
+                  } else if (pick_all) {
                      PCK_Pick* all = PushArray(scratch.arena, PCK_Pick, PCK_CAP);
                      U64       count = app_state->picks->count;
                      U64       added = 0;

@@ -230,7 +230,7 @@ videos and the models are.
   bar, and its hits, as they were when it was picked from (saved with
   each pick, `SRCH_SaveResults`, in `bin\local\results`; Enter searches
   afresh), show its picks (type-checked, not yet tried). "Pick all" on
-  the results' title picks every hit (type-checked, not yet tried). Resolve's scripting was tried and dropped, as J
+  the results' title picks every hit, and is "Unpick all" once they are (type-checked, not yet tried). Resolve's scripting was tried and dropped, as J
   asked: its clips came in at the wrong times.
 - Undo (type-checked, not yet tried): Ctrl+Z and
   Ctrl+Y step through the picks and the clip's ends as they were
