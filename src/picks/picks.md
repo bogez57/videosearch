@@ -6,7 +6,7 @@ are to be cut together, and the timeline of them an editing program reads.
 ## State
 
 - `PCK_Picks` (picks.h), one, made in `_EntryPoint` (main.c) and kept in
-  `App_State.picks`: up to `PCK_CAP` picks, each a video's path, what was
+  `App_State.picks`: up to `PCK_CAP` (5000) picks, each a video's path, what was
   searched for when it was picked, and its start, end and best moment in
   seconds (start and end both 0: the whole video). Their strings are on
   its arena, which only `PCK_Clear` and `PCK_Set` empty.

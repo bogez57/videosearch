@@ -10,8 +10,9 @@
 #ifndef PICKS_H
 #define PICKS_H
 
-// The most there can be.
-#define PCK_CAP 500
+// The most there can be: "Pick all" on ten searches' whole lists of hits
+// (SRCH_MAX_HITS). The undo layer keeps 128 states of this many.
+#define PCK_CAP 5000
 
 typedef struct PCK_Pick PCK_Pick;
 struct PCK_Pick {
