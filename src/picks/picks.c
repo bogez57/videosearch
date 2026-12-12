@@ -462,9 +462,11 @@ PCK_Export(PCK_Picks* picks, String8 file_path) {
                               Max(one->info.sound_channels, 1), one->info.sound_rate);
          }
          Str8ListPushF(arena, &out,
-                       "        <asset id=\"r%llu\" name=\"%S\" start=\"%S\" duration=\"%S\" hasVideo=\"1\" format=\"r%llu\"%S>\n"
+                       "        <asset id=\"r%llu\" name=\"%S\" uid=\"%016llX\" start=\"%S\" duration=\"%S\" hasVideo=\"1\" "
+                       "format=\"r%llu\"%S>\n"
                        "            <media-rep kind=\"original-media\" src=\"%S\"/>\n        </asset>\n",
                        (unsigned long long)(format_count + m + 1), _PCK_ForXML(arena, Str8SkipLastSlash(one->path)),
+                       (unsigned long long)U64HashFromStr8(one->path),
                        _PCK_Time(arena, one->first_frame, one->rate_num, one->rate_den),
                        _PCK_Time(arena, one->frames, one->rate_num, one->rate_den), (unsigned long long)(one->format + 1),
                        sound, _PCK_URL(arena, one->path));

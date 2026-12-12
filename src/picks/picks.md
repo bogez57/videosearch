@@ -27,7 +27,9 @@ are to be cut together, and the timeline of them an editing program reads.
   its video, one after another. The file is FCPXML 1.9, which DaVinci
   Resolve (17.4 and later) and Final Cut import:
   - a `format` for each frame rate and size the videos have, an `asset`
-    for each video (its `media-rep` the file itself, as a `file:` URL), and
+    for each video (its `media-rep` the file itself, as a `file:` URL; its
+    `uid` the hash of its path, the same in every file, for Resolve to know
+    a video it has already), and
     one `sequence` whose `spine` is an `asset-clip` a pick;
   - what each video is comes from the file (`VID_DecoderMediaInfo`): its
     frame rate as the nearest of the ones editing programs have (23.976 is
